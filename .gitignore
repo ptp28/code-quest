@@ -1,2 +1,8 @@
 node_modules
 build
+coverage
+__pycache__
+.DS_Store
+.claude/settings.local.json
+# The full pack of sound effects; the ones in use are next to it
+sheets/sounds/*/

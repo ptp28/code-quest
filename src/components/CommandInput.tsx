@@ -1,241 +1,227 @@
-import React, { useState } from 'react';
-import {
-  Box,
-  Typography,
-  Button,
-  TextField,
-  Paper,
-  Chip,
-  Stack,
-  Alert
-} from '@mui/material';
-import { PlayArrow, Clear, Code } from '@mui/icons-material';
+import React, { useEffect, useRef } from 'react';
+import { Box, Button, Chip, Stack, Typography } from '@mui/material';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Stop from '@mui/icons-material/Stop';
+import { Command } from '../engine/code';
+import { Snippet } from '../levels';
+import { highlight } from './highlight';
 
 interface CommandInputProps {
-  onExecuteCommand: (command: string) => void;
-  onExecuteScript?: (script: string) => void;
+  code: string;
+  onChange: (code: string) => void;
+  onRun: () => void;
+  onStop: () => void;
+  /** Runs one command straight away, for exploring. */
+  onTry: (command: string) => void;
+  isRunning: boolean;
+  commands: Command[];
+  snippets: Snippet[];
+  /** Line being played right now. */
+  activeLine?: number;
+  errorLine?: number;
+  /** More buttons, shown next to Run. */
+  children?: React.ReactNode;
 }
 
-const CommandInput: React.FC<CommandInputProps> = ({ onExecuteCommand, onExecuteScript }) => {
-  const [commands, setCommands] = useState(`moveRight()
-moveRight()
-moveDown()
-moveDown()`);
-  
-  const [isExecuting, setIsExecuting] = useState(false);
-  const [currentLine, setCurrentLine] = useState(0);
-  const [suggestions] = useState([
-    'moveUp()',
-    'moveDown()', 
-    'moveLeft()',
-    'moveRight()',
-    'portal()'
-  ]);
+const LINE_HEIGHT = 22;
+const PADDING = 10;
 
-  const executeAllCommands = async () => {
-    if (isExecuting) return;
-    
-    setIsExecuting(true);
-    setCurrentLine(0);
-    
-    if (onExecuteScript) {
-      onExecuteScript(commands);
-      // Let the queue drain
-      await new Promise(resolve => setTimeout(resolve, 50));
-    } else {
-      const commandLines = commands
-        .split('\n')
-        .map(line => line.trim())
-        .filter(line => line && !line.startsWith('//'));
-      
-      for (let i = 0; i < commandLines.length; i++) {
-        const command = commandLines[i];
-        setCurrentLine(i + 1);
-        onExecuteCommand(command);
-        await new Promise(resolve => setTimeout(resolve, 400));
-      }
+const SNIPPETS: Record<Snippet, string> = {
+  for: 'for (let i = 0; i < 3; i++) {\n  \n}',
+  function: 'function myMoves() {\n  \n}',
+  while: "while (canMove('right')) {\n  \n}",
+  if: 'if (readNumber() > 50) {\n  \n} else {\n  \n}',
+};
+/**
+ * How each command appears in the editor. `insert` goes on a line of its own unless it is `inline`.
+ * `tryLabel` is its one-step button; commands without one only make sense inside a program.
+ */
+const BUTTONS: Record<Command, { insert: string; inline?: boolean; tryLabel?: string }> = {
+  moveUp: { insert: 'moveUp()', tryLabel: '↑' },
+  moveDown: { insert: 'moveDown()', tryLabel: '↓' },
+  moveLeft: { insert: 'moveLeft()', tryLabel: '←' },
+  moveRight: { insert: 'moveRight()', tryLabel: '→' },
+  portal: { insert: 'portal()', tryLabel: 'Portal' },
+  pickUp: { insert: 'pickUp()', tryLabel: 'Pick up' },
+  takeGift: { insert: 'const tune = takeGift()', tryLabel: 'Take gift' },
+  play: { insert: 'play(tune)' },
+  canMove: { insert: "canMove('right')", inline: true },
+  readNumber: { insert: 'readNumber()', inline: true },
+  collectBadge: { insert: 'collectBadge()' },
+  startGame: { insert: 'startGame()' },
+};
+
+const CommandInput: React.FC<CommandInputProps> = ({
+  code, onChange, onRun, onStop, onTry, isRunning, commands, snippets, activeLine, errorLine, children,
+}) => {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const lines = code.split('\n').length;
+  const marked = errorLine || activeLine;
+
+  /** Types text at the cursor, keeping the browser's own undo working. */
+  const typeText = (text: string) => {
+    const input = inputRef.current!;
+    input.focus();
+    if (!document.execCommand('insertText', false, text)) {
+      input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+      onChange(input.value);
     }
-    
-    setIsExecuting(false);
-    setCurrentLine(0);
   };
 
-  const handleSuggestionClick = (suggestion: string) => {
-    setCommands(prev => prev + '\n' + suggestion);
+  /** Adds code at the cursor. Whole statements go on a line of their own. */
+  const insert = (text: string, ownLine: boolean) => {
+    const input = inputRef.current!;
+    const lineStart = code.lastIndexOf('\n', input.selectionStart - 1) + 1;
+    const nextBreak = code.indexOf('\n', input.selectionStart);
+    const lineEnd = nextBreak < 0 ? code.length : nextBreak;
+    const current = code.slice(lineStart, lineEnd);
+    const indent = /^\s*/.exec(current)![0] + (/\{\s*$/.test(current) ? '  ' : '');
+    if (ownLine) input.setSelectionRange(lineEnd, lineEnd);
+    const needsBreak = ownLine && current.trim() !== '';
+    typeText((needsBreak ? `\n${indent}` : '') + text.replace(/\n/g, `\n${indent}`));
   };
 
-  const clearEditor = () => {
-    setCommands('');
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isRunning) return;
+    const input = event.currentTarget;
+    const before = code.slice(0, input.selectionStart);
+    const current = before.slice(before.lastIndexOf('\n') + 1);
+    if (event.key === '}' && input.selectionStart === input.selectionEnd && /^ {2,}$/.test(current)) {
+      // A closing bracket on its own line lines up with the block it closes
+      event.preventDefault();
+      input.setSelectionRange(input.selectionStart - 2, input.selectionStart);
+      typeText('}');
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault();
+      onRun();
+      return;
+    }
+    // Keep the indentation of the line above, and go one deeper after a {
+    event.preventDefault();
+    typeText(`\n${/^\s*/.exec(current)![0]}${/\{\s*$/.test(current) ? '  ' : ''}`);
   };
 
-  const executeSingleCommand = (command: string) => {
-    onExecuteCommand(command);
+  const syncScroll = () => {
+    const { scrollTop, scrollLeft } = inputRef.current!;
+    gutterRef.current!.style.transform = `translateY(${-scrollTop}px)`;
+    layerRef.current!.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
   };
+
+  // Keep the line being played, or the one with the mistake, in view
+  useEffect(() => {
+    const input = inputRef.current!;
+    const top = ((marked || 1) - 1) * LINE_HEIGHT;
+    if (marked && (top < input.scrollTop || top + LINE_HEIGHT * 2 > input.scrollTop + input.clientHeight)) {
+      input.scrollTop = Math.max(0, top - input.clientHeight / 2);
+    }
+  }, [marked]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Code sx={{ color: 'primary.main' }} />
-        <Typography variant="h6" sx={{ color: 'primary.main' }}>
-          Command Editor
-        </Typography>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minHeight: 0 }}>
+      <Box
+        sx={{
+          position: 'relative',
+          display: 'flex',
+          flex: '1 1 auto',
+          minHeight: { xs: 200, md: 66 },
+          height: { xs: 260, md: 66 },
+          overflow: 'hidden',
+          bgcolor: '#181c28',
+          border: '3px solid #485070',
+          borderRadius: '8px',
+          font: `14px/${LINE_HEIGHT}px Menlo, Consolas, monospace`,
+          '&:focus-within': { borderColor: '#f8d030' },
+        }}
+      >
+        <Box aria-hidden sx={{ width: 40, flexShrink: 0, color: '#a0a8c8', textAlign: 'right', pr: 1, pt: `${PADDING}px`, userSelect: 'none' }}>
+          <div ref={gutterRef}>
+            {Array.from({ length: lines }, (_, i) => <div key={i}>{i + 1}</div>)}
+          </div>
+        </Box>
+        {/* The coloured copy of the code sits exactly behind the see-through text box */}
+        <Box aria-hidden sx={{ position: 'absolute', left: 40, right: 0, top: 0, bottom: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+          <div ref={layerRef}>
+            {marked && (
+              <Box
+                sx={{
+                  position: 'absolute',
+                  left: 0,
+                  width: '1000%',
+                  top: PADDING + (marked - 1) * LINE_HEIGHT,
+                  height: LINE_HEIGHT,
+                  bgcolor: errorLine ? 'rgba(232,72,56,0.4)' : 'rgba(248,208,48,0.25)',
+                }}
+              />
+            )}
+            <Box component="pre" sx={{ position: 'relative', m: 0, p: `${PADDING}px`, pl: 0.5, font: 'inherit', color: '#f0f0f8' }}>{highlight(code)}</Box>
+          </div>
+        </Box>
+        <Box
+          component="textarea"
+          ref={inputRef}
+          aria-label="Your program"
+          value={code}
+          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          onScroll={syncScroll}
+          readOnly={isRunning}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          wrap="off"
+          sx={{
+            position: 'relative',
+            flex: 1,
+            minWidth: 0,
+            p: `${PADDING}px`,
+            pl: 0.5,
+            resize: 'none',
+            border: 0,
+            outline: 0,
+            bgcolor: 'transparent',
+            color: 'transparent',
+            caretColor: '#fff',
+            font: 'inherit',
+            whiteSpace: 'pre',
+            scrollbarWidth: 'thin',
+            scrollbarColor: '#485070 transparent',
+            '&::selection': { bgcolor: 'rgba(120,160,248,0.45)' },
+          }}
+        />
       </Box>
 
-      {/* Command Input */}
-      <TextField
-        multiline
-        rows={6}
-        value={commands}
-        onChange={(e) => setCommands(e.target.value)}
-        placeholder={onExecuteScript ? "Write full JavaScript here. You can use moveUp(), moveDown(), moveLeft(), moveRight(), portal(), console.log(), for/if, etc." : "Type function calls here (one per line)\nExamples: moveUp(), moveDown(), moveLeft(), moveRight(), portal()"}
-        variant="outlined"
-        fullWidth
-        sx={{
-          '& .MuiOutlinedInput-root': {
-            fontFamily: 'monospace',
-            fontSize: '14px',
-            bgcolor: 'background.default',
-            '& fieldset': {
-              borderColor: 'divider',
-            },
-            '&:hover fieldset': {
-              borderColor: 'primary.main',
-            },
-            '&.Mui-focused fieldset': {
-              borderColor: 'primary.main',
-            },
-          },
-        }}
-      />
-
-      {/* Quick Commands */}
-      <Paper sx={{ p: 2, bgcolor: 'background.default' }}>
-        <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
-          Quick insert commands:
-        </Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          {suggestions.map((suggestion) => (
-            <Chip
-              key={suggestion}
-              label={suggestion}
-              onClick={() => handleSuggestionClick(suggestion)}
-              disabled={isExecuting}
-              variant={suggestion.includes('portal') ? 'filled' : 'outlined'}
-              color={suggestion.includes('portal') ? 'secondary' : 'default'}
-              size="small"
-              sx={{
-                cursor: 'pointer',
-                '&:hover': {
-                  bgcolor: suggestion.includes('portal') ? 'secondary.dark' : 'primary.main',
-                  color: 'white',
-                },
-              }}
-            />
-          ))}
-        </Stack>
-      </Paper>
-
-      {/* Control Buttons */}
-      <Stack direction="row" spacing={2}>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<PlayArrow />}
-          onClick={executeAllCommands}
-          disabled={isExecuting}
-          fullWidth
-          sx={{
-            py: 1.5,
-            fontWeight: 600,
-            textTransform: 'none',
-          }}
-        >
-          {isExecuting ? `Executing... (${currentLine})` : 'Execute All'}
-        </Button>
-        <Button
-          variant="outlined"
-          color="secondary"
-          startIcon={<Clear />}
-          onClick={clearEditor}
-          disabled={isExecuting}
-          sx={{
-            py: 1.5,
-            fontWeight: 600,
-            textTransform: 'none',
-            minWidth: 120,
-          }}
-        >
-          Clear
-        </Button>
+      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap role="group" aria-label="Insert code">
+        {commands.map(command => (
+          <Chip key={command} size="small" label={BUTTONS[command].insert} disabled={isRunning} variant="outlined"
+            onClick={() => insert(BUTTONS[command].insert, !BUTTONS[command].inline)} />
+        ))}
+        {snippets.map(snippet => (
+          <Chip key={snippet} size="small" label={snippet} disabled={isRunning} color="secondary" onClick={() => insert(SNIPPETS[snippet], true)} />
+        ))}
       </Stack>
 
-      {/* Movement Commands */}
-      <Paper sx={{ p: 2, bgcolor: 'background.default' }}>
-        <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
-          Movement Commands:
-        </Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          {suggestions.slice(0, 4).map((suggestion) => (
-            <Button
-              key={suggestion}
-              variant="outlined"
-              size="small"
-              onClick={() => executeSingleCommand(suggestion)}
-              disabled={isExecuting}
-              sx={{
-                textTransform: 'none',
-                minWidth: 80,
-              }}
-            >
-              {suggestion}
-            </Button>
-          ))}
-        </Stack>
-      </Paper>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        {isRunning ? (
+          <Button variant="contained" color="error" startIcon={<Stop />} onClick={onStop} sx={{ flex: 1 }}>Stop</Button>
+        ) : (
+          <Button variant="contained" startIcon={<PlayArrow />} onClick={onRun} title="Ctrl or ⌘ + Enter" sx={{ flex: 1 }}>Run program</Button>
+        )}
+        {children}
+      </Box>
 
-      {/* Portal Commands */}
-      <Paper sx={{ p: 2, bgcolor: 'background.default', border: '2px solid', borderColor: 'secondary.main' }}>
-        <Typography variant="subtitle2" sx={{ mb: 1, color: 'secondary.main', fontWeight: 'bold' }}>
-          🌟 Portal Commands:
-        </Typography>
-        <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
-          Stand on the portal at (2,0) and use these commands to teleport to (2,6)
-        </Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          {suggestions.slice(4).map((suggestion) => (
-            <Button
-              key={suggestion}
-              variant="contained"
-              color="secondary"
-              size="small"
-              onClick={() => executeSingleCommand(suggestion)}
-              disabled={isExecuting}
-              sx={{
-                textTransform: 'none',
-                minWidth: 80,
-                fontWeight: 'bold',
-              }}
-            >
-              {suggestion}
-            </Button>
-          ))}
-        </Stack>
-      </Paper>
-
-      {/* Help Section */}
-      <Alert severity="info" sx={{ mt: 1 }}>
-        <Typography variant="body2">
-          <strong>Tips:</strong>
-        </Typography>
-        <Typography variant="body2" component="ul" sx={{ mt: 1, mb: 0, pl: 2 }}>
-          <li>Write one command per line</li>
-          <li>Use Execute All to run multiple commands</li>
-          <li>Lines starting with // are comments</li>
-          <li>Commands execute sequentially with a small delay</li>
-          <li>Use portal commands when standing on the portal at (2,0)</li>
-        </Typography>
-      </Alert>
+      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" role="group" aria-label="Try one step">
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Look:</Typography>
+        {commands.filter(command => BUTTONS[command].tryLabel).map(command => (
+          <Button key={command} size="small" variant="outlined" sx={{ minWidth: 34, px: 0.75 }} aria-label={`${command}()`} title={`${command}()`} disabled={isRunning} onClick={() => onTry(`${command}()`)}>
+            {BUTTONS[command].tryLabel}
+          </Button>
+        ))}
+      </Stack>
     </Box>
   );
 };

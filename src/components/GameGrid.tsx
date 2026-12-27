@@ -1,358 +1,279 @@
-import React from 'react';
-import { Box, Typography, Paper } from '@mui/material';
-import { Position } from '../types';
-import { portalConfig, GRID_SIZE, CELL_SIZE } from '../config';
-import { obstaclePositions } from '../obstacles';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Box } from '@mui/material';
+import { distance, key, mapSize, same, Talker, talkersIn } from '../engine/map';
+import { GameState } from '../engine/types';
+import { Place, PLACES } from '../levels';
+import { PIXEL_FONT, spriteUrl } from '../theme';
+import { Direction, Player, Position } from '../types';
+import { Actor, drawActors, drawBackground, Sprites, TILE } from './drawScene';
+import LevelCompleteBanner from './LevelCompleteBanner';
 
 interface GameGridProps {
-  characterPosition: Position;
-  isExecuting: boolean;
-  isDebugMode: boolean;
+  level: Place;
+  player: Player;
+  state: GameState;
+  /** How long the current step lasts. */
+  stepMs: number;
+  /** Lines around every tile, for counting steps. */
+  isGridShown: boolean;
+  /** The tile where the last run went wrong. */
+  mark?: Position;
+  /** Which way people look after being spoken to, by town and tile. */
+  turned: Record<string, Direction>;
+  /** The player clicked something that has something to say. Left out while a program runs. */
+  onTalk?: (talker: Talker) => void;
 }
 
-const GameGrid: React.FC<GameGridProps> = ({ characterPosition, isExecuting, isDebugMode }) => {
-  const gridSize = GRID_SIZE;
-  const cellSize = CELL_SIZE; // Size of each "cell" in pixels
-  
-  // Calculate character position in pixels
-  const characterX = characterPosition.x * cellSize;
-  const characterY = characterPosition.y * cellSize;
+const FADE_MS = 260;
+const VICTORY: Record<Player, string> = { red: 'victory.gif', leaf: 'victory-leaf.png' };
+
+function loadImage(name: string, triesLeft = 2): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => (triesLeft ? resolve(loadImage(name, triesLeft - 1)) : reject(new Error(name)));
+    img.src = spriteUrl(name);
+  });
+}
+
+/** Shrinks a badge to tile size so it matches the pixel art around it. */
+function pixelateBadge(badge: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = TILE;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(badge, 0, 0, TILE, TILE);
+  return canvas;
+}
+
+const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGridShown, mark, turned, onTalk }) => {
+  const { width, height } = mapSize(level);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [sprites, setSprites] = useState<Sprites | null>(null);
+  const [failed, setFailed] = useState(false);
+  const previousRef = useRef({ position: state.position, name: level.name });
+  const stepRef = useRef(0);
+  const beatRef = useRef(0);
+  /** Redraws the last frame, unless a walk or fade is already drawing. */
+  const idleRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    const names = ['world.png', 'people.png', `${player}.png`, VICTORY[player], ...PLACES.map(l => `badges/${l.badge.sprite}`),
+      ...PLACES.map(l => `maps/${l.scenery}.png`)];
+    Promise.all(names.map(name => loadImage(name)))
+      .then(([world, people, walk, victory, ...rest]) => {
+        const badges: Sprites['badges'] = {};
+        const scenery: Sprites['scenery'] = {};
+        PLACES.forEach((l, i) => {
+          badges[l.badge.sprite] = pixelateBadge(rest[i]);
+          scenery[l.scenery] = rest[PLACES.length + i];
+        });
+        if (!current) return;
+        setSprites({ world, people, walk, victory, badges, scenery });
+        setFailed(false);
+      })
+      .catch(() => current && setFailed(true));
+    return () => { current = false; };
+  }, [player]);
+
+  // The scenery only changes with the level, so draw it once and reuse it
+  const { gateOpen } = state;
+  const background = useMemo(() => {
+    if (!sprites) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * TILE;
+    canvas.height = height * TILE;
+    drawBackground(canvas.getContext('2d')!, sprites, level, gateOpen);
+    return canvas;
+  }, [sprites, level, gateOpen, width, height]);
+  const draw = useCallback((actor: Actor, fade = 0) => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx || !sprites || !background) return;
+    const people = level.people?.map(p => ({ ...p, facing: turned[level.name + key(p)] || p.facing }));
+    drawActors(ctx, background, sprites, { ...level, people }, state, actor, beatRef.current);
+    if (fade > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(0,0,0,${fade})`;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }
+  }, [sprites, background, level, state, turned]);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      beatRef.current += 1;
+      idleRef.current?.();
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Walk to neighbouring tiles; fade in after a portal or a level change
+  useEffect(() => {
+    const { position: from, name } = previousRef.current;
+    const { position: to, facing } = state;
+    const walking = level.name === name && distance(from, to) === 1;
+    const jumped = level.name !== name || (!walking && !same(from, to));
+    previousRef.current = { position: to, name: level.name };
+
+    const standing: Actor = { ...to, frame: 0, facing };
+    const settle = () => {
+      draw(standing);
+      idleRef.current = () => draw(standing);
+    };
+    idleRef.current = null;
+    if ((!walking && !jumped) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      settle();
+      return;
+    }
+
+    if (walking) stepRef.current += 1;
+    const walkFrame = stepRef.current % 2 ? 1 : 2;
+    const duration = walking ? Math.max(40, stepMs - 20) : FADE_MS;
+    const startedAt = performance.now();
+    let request = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - startedAt) / duration));
+      if (t === 1) {
+        settle();
+        return;
+      }
+      if (walking) {
+        draw({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, frame: t < 0.6 ? walkFrame : 0, facing });
+      } else {
+        draw(standing, 1 - t);
+      }
+      request = requestAnimationFrame(tick);
+    };
+    tick(startedAt);
+    return () => cancelAnimationFrame(request);
+  }, [state, level, draw, stepMs]);
+
+  const percent = (tiles: number, total: number) => `${(tiles / total) * 100}%`;
+  const cellBox = (x: number, y: number, w = 1, h = 1) => ({
+    position: 'absolute',
+    left: percent(x, width),
+    top: percent(y, height),
+    width: percent(w, width),
+    height: percent(h, height),
+  } as const);
+  const ratio = width / height;
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-      {/* Grid Info */}
-      {isDebugMode && (
-        <Paper 
-          sx={{ 
-            p: 2, 
-            bgcolor: 'rgba(255, 255, 255, 0.1)',
-            borderRadius: 2,
-            border: '1px solid',
-            borderColor: 'rgba(255, 255, 255, 0.2)'
-          }}
-        >
-          <Typography sx={{ 
-            fontFamily: 'monospace', 
-            fontSize: '1.1rem', 
-            color: 'primary.main', 
-            fontWeight: 600,
-            textAlign: 'center'
-          }}>
-            Character Position: ({characterPosition.x}, {characterPosition.y})
-          </Typography>
-          <Typography sx={{ 
-            color: '#ff6b6b', 
-            fontWeight: 'bold', 
-            mt: 1,
-            textAlign: 'center'
-          }}>
-            Debug Mode: Grid coordinates visible
-          </Typography>
-        </Paper>
-      )}
-      
-      {/* Game World */}
-      <Box sx={{
+    <Box
+      sx={{
         position: 'relative',
-        width: 500,
-        height: 500,
-        background: 'linear-gradient(135deg, #87CEEB 0%, #98FB98 50%, #F0E68C 100%)',
-        borderRadius: 2,
-        border: '3px solid #8B4513',
-        boxShadow: '0 15px 35px rgba(0, 0, 0, 0.3)',
-        overflow: 'hidden'
-      }}>
-        {/* Background sprites and environment */}
-        <Box sx={{ position: 'absolute', width: '100%', height: '100%', pointerEvents: 'none' }}>
-          {/* Trees scattered around */}
-          <Box sx={{ position: 'absolute', left: '100px', top: '50px', fontSize: '2rem', filter: 'drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4))' }}>🌳</Box>
-          <Box sx={{ position: 'absolute', left: '300px', top: '150px', fontSize: '2rem', filter: 'drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4))' }}>🌳</Box>
-          <Box sx={{ position: 'absolute', left: '200px', top: '300px', fontSize: '2rem', filter: 'drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4))' }}>🌳</Box>
-          <Box sx={{ position: 'absolute', left: '400px', top: '100px', fontSize: '2rem', filter: 'drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4))' }}>🌳</Box>
-          <Box sx={{ position: 'absolute', left: '150px', top: '400px', fontSize: '2rem', filter: 'drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4))' }}>🌳</Box>
-          
-          {/* Rocks */}
-          <Box sx={{ position: 'absolute', left: '250px', top: '200px', fontSize: '1.2rem', filter: 'drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.5))' }}>🪨</Box>
-          <Box sx={{ position: 'absolute', left: '350px', top: '350px', fontSize: '1.2rem', filter: 'drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.5))' }}>🪨</Box>
-          <Box sx={{ position: 'absolute', left: '50px', top: '250px', fontSize: '1.2rem', filter: 'drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.5))' }}>🪨</Box>
-          
-          {/* Flowers */}
-          <Box sx={{ position: 'absolute', left: '180px', top: '120px', fontSize: '1.3rem', filter: 'drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.2))' }}>🌸</Box>
-          <Box sx={{ position: 'absolute', left: '320px', top: '280px', fontSize: '1.3rem', filter: 'drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.2))' }}>🌺</Box>
-          <Box sx={{ position: 'absolute', left: '80px', top: '380px', fontSize: '1.3rem', filter: 'drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.2))' }}>🌻</Box>
-          <Box sx={{ position: 'absolute', left: '420px', top: '180px', fontSize: '1.3rem', filter: 'drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.2))' }}>🌷</Box>
-          
-          {/* Grass patches */}
-          <Box sx={{ position: 'absolute', left: '120px', top: '80px', fontSize: '1rem', filter: 'drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.3))' }}>🌱</Box>
-          <Box sx={{ position: 'absolute', left: '280px', top: '220px', fontSize: '1rem', filter: 'drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.3))' }}>🌱</Box>
-          <Box sx={{ position: 'absolute', left: '380px', top: '320px', fontSize: '1rem', filter: 'drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.3))' }}>🌱</Box>
+        // As large as fits in the space around it. On a phone that is the full width
+        width: { xs: '100%', md: `min(100cqw, 100cqh * ${ratio} )` },
+        m: 'auto',
+        border: '4px solid #282830',
+        borderRadius: '6px',
+        overflow: 'hidden',
+        lineHeight: 0,
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        width={width * TILE}
+        height={height * TILE}
+        role="img"
+        aria-label={`${level.name}: character at ${state.position.x},${state.position.y}, ${level.exits ? 'way out' : level.isHome ? 'Codedex' : 'badge'} at ${level.goal.x},${level.goal.y}`}
+        style={{ display: 'block', width: '100%', imageRendering: 'pixelated' }}
+      />
+
+      {/* Location sign that drops in when you enter an area */}
+      <Box
+        key={level.name}
+        sx={{
+          position: 'absolute',
+          top: 0,
+          left: 16,
+          px: 2,
+          py: 1,
+          bgcolor: '#f8f0d8',
+          color: '#483828',
+          border: '4px solid #a87038',
+          borderTop: 0,
+          borderRadius: '0 0 8px 8px',
+          fontFamily: PIXEL_FONT,
+          fontSize: '0.8rem',
+          lineHeight: 1.6,
+          pointerEvents: 'none',
+          transform: 'translateY(-110%)',
+          animation: 'locationSign 2.6s ease-in-out',
+          '@keyframes locationSign': {
+            '0%, 100%': { transform: 'translateY(-110%)' },
+            '15%, 85%': { transform: 'translateY(0)' },
+          },
+          // It still appears and leaves, but without sliding
+          '@media (prefers-reduced-motion: reduce)': { animationTimingFunction: 'step-end' },
+        }}
+      >
+        {level.name}
+      </Box>
+
+      {failed && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', lineHeight: 1.5 }}>
+          Could not load the sprites in public/sprites.
         </Box>
-        
-        {/* River - fixed visual at current design row; obstacles enforce blocking regardless of visuals */}
-        <Box sx={{ 
-          position: 'absolute', 
-          top: `${4 * cellSize}px`, 
-          left: '0px', 
-          width: '100%', 
-          height: '50px',
-          background: 'linear-gradient(180deg, #4A90E2 0%, #87CEEB 50%, #4A90E2 100%)',
-          borderTop: '2px solid #2E5C8A',
-          borderBottom: '2px solid #2E5C8A',
-          zIndex: 2,
-          pointerEvents: 'none'
-        }}>
-          {/* Removed boundary signs to keep canvas clean */}
-          {/* River water effect */}
-          <Box sx={{ 
-            position: 'absolute', 
-            top: '0px', 
-            left: '0px', 
-            width: '100%', 
-            height: '100%',
-            background: 'repeating-linear-gradient(90deg, transparent, transparent 20px, rgba(255, 255, 255, 0.1) 20px, rgba(255, 255, 255, 0.1) 40px)',
-            animation: 'riverFlow 3s linear infinite'
-          }} />
-          
-          {/* River banks */}
-          <Box sx={{ 
-            position: 'absolute', 
-            top: '-2px', 
-            left: '0px', 
-            width: '100%', 
-            height: '4px',
-            background: 'linear-gradient(90deg, #8B4513 0%, #A0522D 50%, #8B4513 100%)',
-            borderRadius: '2px'
-          }} />
-          <Box sx={{ 
-            position: 'absolute', 
-            bottom: '-2px', 
-            left: '0px', 
-            width: '100%', 
-            height: '4px',
-            background: 'linear-gradient(90deg, #8B4513 0%, #A0522D 50%, #8B4513 100%)',
-            borderRadius: '2px'
-          }} />
-          
-          {/* River crossing warning text (only in debug mode) */}
-          {isDebugMode && (
-            <Box sx={{ 
-              position: 'absolute', 
-              top: '50%', 
-              left: '50%', 
-              transform: 'translate(-50%, -50%)',
-              color: '#FF6B6B',
-              fontWeight: 'bold',
-              fontSize: '0.8rem',
-              textShadow: '2px 2px 4px rgba(0, 0, 0, 0.8)',
-              textAlign: 'center',
-              zIndex: 3,
-              pointerEvents: 'none'
-            }}>
-              RIVER<br/>ROW 4<br/>COMPLETELY<br/>BLOCKED
-            </Box>
-          )}
-        </Box>
-        
-        {/* Debug Grid Overlay */}
-        {isDebugMode && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 5 }}>
-            {/* Grid lines */}
-            {Array.from({ length: gridSize + 1 }).map((_, i) => (
-              <React.Fragment key={i}>
-                {/* Vertical lines */}
-                <Box 
-                  sx={{
-                    position: 'absolute',
-                    left: `${i * cellSize}px`,
-                    width: '1px',
-                    height: '100%',
-                    bgcolor: 'rgba(255, 255, 255, 0.3)',
-                    border: '1px solid rgba(255, 255, 255, 0.5)'
-                  }}
-                />
-                {/* Horizontal lines */}
-                <Box 
-                  sx={{
-                    position: 'absolute',
-                    top: `${i * cellSize}px`,
-                    height: '1px',
-                    width: '100%',
-                    bgcolor: 'rgba(255, 255, 255, 0.3)',
-                    border: '1px solid rgba(255, 255, 255, 0.5)'
-                  }}
-                />
-              </React.Fragment>
-            ))}
-            
-            {/* Grid coordinates */}
-            {Array.from({ length: gridSize }).map((_, y) =>
-              Array.from({ length: gridSize }).map((_, x) => (
-                <Box
-                  key={`${x}-${y}`}
-                  sx={{
-                    position: 'absolute',
-                    left: `${x * cellSize + cellSize / 2}px`,
-                    top: `${y * cellSize + cellSize / 2}px`,
-                    transform: 'translate(-50%, -50%)',
-                    bgcolor: 'rgba(0, 0, 0, 0.7)',
-                    color: 'white',
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    p: '2px 4px',
-                    borderRadius: '3px',
-                    whiteSpace: 'nowrap',
-                    zIndex: 6
-                  }}
-                >
-                  {x},{y}
-                </Box>
-              ))
+      )}
+
+      {isGridShown && Array.from({ length: width * height }, (_, i) => {
+        const [x, y] = [i % width, Math.floor(i / width)];
+        return (
+          <Box key={i} sx={{ ...cellBox(x, y), border: '1px solid rgba(255,255,255,0.35)', pointerEvents: 'none' }}>
+            {((x === 0 && y % 5 === 0) || (y === 0 && x % 5 === 0)) && (
+              <Box component="span" sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', font: '10px/1.2 monospace', px: '2px', display: 'inline-block' }}>
+                {x || y}
+              </Box>
             )}
           </Box>
-        )}
+        );
+      })}
 
-        {/* Obstacle overlay (debug): draw red borders on obstacle cells */}
-        {isDebugMode && (
-          <>
-            {obstaclePositions.map((pos, index) => (
-              <Box
-                key={`obstacle-${index}`}
-                sx={{
-                  position: 'absolute',
-                  left: `${pos.x * cellSize}px`,
-                  top: `${pos.y * cellSize}px`,
-                  width: `${cellSize}px`,
-                  height: `${cellSize}px`,
-                  border: '2px solid #ff4d4f',
-                  borderRadius: '4px',
-                  boxShadow: 'inset 0 0 0 1px rgba(255, 0, 0, 0.35)',
-                  pointerEvents: 'none',
-                  zIndex: 7
-                }}
-              />
-            ))}
-          </>
-        )}
-        
-        {/* Character */}
-        <Box 
+      {talkersIn(level, state).map(t => (
+        <Box
+          key={`${t.x},${t.y}`}
+          component="button"
+          type="button"
+          aria-label={t.label}
+          title={t.label}
+          onClick={() => onTalk?.(t)}
           sx={{
-            position: 'absolute',
-            left: `${characterX + cellSize / 2}px`,
-            top: `${characterY + cellSize / 2}px`,
-            width: 50,
-            height: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '2rem',
-            filter: 'drop-shadow(0 0 15px rgba(255, 255, 255, 0.8))',
-            transition: 'all 0.3s ease',
-            zIndex: 10,
-            transform: isExecuting ? 'translate(-50%, -50%) scale(1.1)' : 'translate(-50%, -50%)',
-            animation: isExecuting ? 'executingMove 0.3s ease-in-out' : 'none'
+            ...cellBox(t.x, t.y, t.w, t.h),
+            p: 0,
+            bgcolor: 'transparent',
+            border: 0,
+            borderRadius: '4px',
+            cursor: 'pointer',
+            '&:focus-visible': { outline: '3px solid #f8d030' },
+            '@media (hover: hover)': { '&:hover': { outline: '3px solid #f8d030' } },
           }}
-        >
-          <Box 
-            component="span" 
-            role="img" 
-            aria-label="character"
-            sx={{
-              animation: 'characterBounce 1s ease-in-out infinite'
-            }}
-          >
-            🧙‍♂️
-          </Box>
-        </Box>
-        
-        {/* Portal Entrance at (2,0) */}
-        <Box sx={{
-          position: 'absolute',
-          left: `${portalConfig.entrance.x * cellSize + cellSize / 2}px`,
-          top: `${portalConfig.entrance.y * cellSize + cellSize / 2}px`,
-          width: 50,
-          height: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '2.5rem',
-          filter: 'drop-shadow(0 0 20px rgba(138, 43, 226, 0.8))',
-          zIndex: 8,
-          transform: 'translate(-50%, -50%)',
-          animation: 'portalGlow 2s ease-in-out infinite alternate'
-        }}>
-          <Box 
-            component="span" 
-            role="img" 
-            aria-label="portal entrance"
-          >
-            🔮
-          </Box>
-        </Box>
+        />
+      ))}
 
-        {/* Portal Exit at (2,6) */}
-        <Box sx={{
-          position: 'absolute',
-          left: `${portalConfig.exit.x * cellSize + cellSize / 2}px`,
-          top: `${portalConfig.exit.y * cellSize + cellSize / 2}px`,
-          width: 50,
-          height: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '2.5rem',
-          filter: 'drop-shadow(0 0 20px rgba(138, 43, 226, 0.6))',
-          zIndex: 8,
-          transform: 'translate(-50%, -50%)',
-          opacity: 0.7
-        }}>
-          <Box 
-            component="span" 
-            role="img" 
-            aria-label="portal exit"
-          >
-            💎
-          </Box>
-        </Box>
+      {mark && (
+        <Box
+          sx={{
+            ...cellBox(mark.x, mark.y),
+            border: '3px solid #f83828',
+            borderRadius: '4px',
+            pointerEvents: 'none',
+            '@keyframes mark': { '50%': { opacity: 0.2 } },
+            animation: 'mark 0.6s steps(1) 4',
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
+      )}
 
-        {/* Portal Labels (only in debug mode) */}
-        {isDebugMode && (
-          <>
-            <Box sx={{
-              position: 'absolute',
-              left: `${portalConfig.entrance.x * cellSize + cellSize / 2}px`,
-              top: `${portalConfig.entrance.y * cellSize - 15}px`,
-              transform: 'translate(-50%, -100%)',
-              color: '#8A2BE2',
-              fontWeight: 'bold',
-              fontSize: '0.7rem',
-              textShadow: '2px 2px 4px rgba(0, 0, 0, 0.8)',
-              zIndex: 9,
-              textAlign: 'center'
-            }}>
-              PORTAL A<br/>(2,0)
-            </Box>
-
-            <Box sx={{
-              position: 'absolute',
-              left: `${portalConfig.exit.x * cellSize + cellSize / 2}px`,
-              top: `${portalConfig.exit.y * cellSize - 15}px`,
-              transform: 'translate(-50%, -100%)',
-              color: '#8A2BE2',
-              fontWeight: 'bold',
-              fontSize: '0.7rem',
-              textShadow: '2px 2px 4px rgba(0, 0, 0, 0.8)',
-              zIndex: 9,
-              textAlign: 'center'
-            }}>
-              PORTAL B<br/>(2,6)
-            </Box>
-          </>
-        )}
-
-        {/* Grid boundary (invisible but functional) */}
-        <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
-      </Box>
+      {state.won && (
+        <LevelCompleteBanner
+          title={level.isHome ? 'YOUR JOURNEY BEGINS!' : 'LEVEL COMPLETED!'}
+          badgeName={level.badge.name}
+          isPixelArt={level.badge.isItem}
+          badgeImage={spriteUrl(`badges/${level.badge.sprite}`)}
+        />
+      )}
     </Box>
   );
 };

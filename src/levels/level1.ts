@@ -1,0 +1,56 @@
+import { LevelConfig } from './types';
+
+export const level1: LevelConfig = {
+  name: 'Pewter City',
+  concept: 'Commands run in order',
+  intro: "The shiny badge by the gym door is BROCK's. Write all the steps to reach it, then collectBadge(). Every run begins back here.",
+  hints: [
+    'Commands run from top to bottom, one per line.',
+    'Going straight up is a dead end. Walk right along the path first.',
+    'Count the tiles: 3 to the right, then 2 up.',
+  ],
+  start: { x: 4, y: 10 },
+  goal: { x: 7, y: 8 },
+  badge: { name: 'Boulder Badge', sprite: '1.png' },
+  victory: 'BROCK: Rock solid! One step at a time, in order. I have filled in page 1. Now find MISTY in CERULEAN. Mind the river!',
+  page: {
+    idea: 'COMMAND',
+    teacher: 'BROCK',
+    says: 'One step at a time. A name with brackets means: do it now. Each line waits for the one above it to finish.',
+    example: ['moveRight()', 'moveRight()', 'moveUp()'].join('\n'),
+  },
+  starter: '// Add more steps below\nmoveRight()\n',
+  solution: ['moveRight()', 'moveRight()', 'moveRight()', 'moveUp()', 'moveUp()', 'collectBadge()'].join('\n'),
+  starLines: 6,
+  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'collectBadge'],
+  scenery: 'pewter',
+  map: [
+    '________________',
+    '________________',
+    '_TT__________TT_',
+    '_TT_BBBBBBB__TT_',
+    '_TT_BBBBBBB__TT_',
+    '_TT_BBBBBBB__TT_',
+    '___BBBBBBBB_____',
+    '___BBBBBBBB_BBB_',
+    '____.RR.____BBB_',
+    '____.RR.f___BBB_',
+    '____....________',
+    '________R_R___R_',
+    '________________',
+  ],
+  sights: [
+    { x: 4, y: 3, w: 7, h: 5, name: 'the gym', says: 'The door is shut. BROCK is outside today, admiring his rock.' },
+    { x: 3, y: 6, h: 2, name: 'the sign', says: 'PEWTER CITY GYM. Leader: BROCK, the Rock-Solid Pokémon Trainer!' },
+    { x: 12, y: 7, w: 3, h: 3, name: 'the space shuttle', says: 'A model of the SPACE SHUTTLE. It took off one command at a time: three, two, one!' },
+    { x: 12, y: 11, name: 'the Kabuto', says: 'KABUTO: Kabu? It scuttles right, right, right, then up, up.' },
+  ],
+  people: [
+    { who: 'brock', x: 8, y: 8, facing: 'left', says: ['I am BROCK! A program is like climbing down a rock. Start at the top, and take one step at a time.', 'Straight up from where you started is a dead end. Go around!', "Is that OAK's CODEDEX? All blank! Reach my badge, and I will write the first page."] },
+    { who: 'hiker', x: 3, y: 10, facing: 'right', says: [
+      'One line is one step. Write moveRight() on three lines, and you walk three tiles.',
+      'Mind the brackets. moveRight() means do it now. Without the () you have only said its name.',
+      'I came down from MT. MOON to see the space shuttle. Then I saw the rock in this front yard. What a rock!',
+    ] },
+  ],
+};
