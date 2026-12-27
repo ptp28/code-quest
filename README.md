@@ -1,6 +1,6 @@
 # Code Quest
 
-**Play it: https://ptp28.github.io/codedex-quest/**
+**Play it: https://ptp28.github.io/code-quest/**
 
 A just-for-fun mini game in the style of Pokémon FireRed. Professor Oak has made a Codedex: a notebook like the Pokédex, but for programming ideas. All nine of its pages are blank. You start at home in Pallet Town and travel Kanto by writing JavaScript. Each town teaches one idea, and its teacher then fills in a page. Eight of them lead a gym and give you a badge. The ninth is old Mr. Fuji in Lavender Town, who gives you a flute.
 
