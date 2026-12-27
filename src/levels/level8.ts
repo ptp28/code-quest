@@ -13,6 +13,14 @@ const quizzes = (numbers: number[]): Quiz[] =>
 export const quizNumber = (random: () => number): number =>
   random() < 0.4 ? 50 + Math.floor(random() * 2) : 1 + Math.floor(random() * 100);
 
+const NOWHERE = { x: -1, y: -1 };
+
+/** The practice round: machines read from the path above them, with a ball on that very tile if the number is over 50. */
+const prizes = (numbers: number[]): Pick<LevelConfig, 'quizzes' | 'items'> => {
+  const machines = numbers.map((number, i) => ({ at: { x: 3 + i * 5, y: 5 }, yes: NOWHERE, no: NOWHERE, number }));
+  return { quizzes: machines, items: machines.filter(m => m.number > 50).map(m => m.at) };
+};
+
 export const level8: LevelConfig = {
   name: 'Cinnabar Island',
   concept: 'Choose with if and else',
@@ -30,7 +38,8 @@ export const level8: LevelConfig = {
     idea: 'IF AND ELSE',
     teacher: 'BLAINE',
     says: 'Asks one question. Yes? The first { } runs. No? The { } after else runs. Always one of them, never both.',
-    example: ['if (readNumber() > 50) {', '  moveUp()', '} else {', '  moveDown()', '}'].join('\n'),
+    caption: 'Up if clear, or else down:',
+    example: ["if (canMove('up')) {", '  moveUp()', '} else {', '  moveDown()', '}'].join('\n'),
   },
   starter: `if (readNumber() > 50) {
   // Over 50: the upper path
@@ -62,7 +71,7 @@ for (let quiz = 0; quiz < 3; quiz++) {
 }
 collectBadge()`,
   starLines: 19,
-  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'readNumber', 'collectBadge'],
+  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'readNumber', 'collectBadge'],
   snippets: ['for', 'function', 'if'],
   scenery: 'cinnabar',
   map: [
@@ -98,9 +107,50 @@ collectBadge()`,
     { who: 'superNerd', x: 4, y: 11, facing: 'up', says: [
       'if asks a question. Yes? The first { } runs. No? The { } after else runs. Never both.',
       'Both paths meet again at the next machine. Get one machine right, and you have them all.',
+      "One path is the other with 'up' and 'down' changed over. And move('up') takes a word... Think about it!",
       'I learned all 100 answers by heart. Then he changed the questions.',
     ] },
   ],
   quizzes: quizzes([73, 20, 88]),
   vary: random => ({ quizzes: quizzes([0, 1, 2].map(() => quizNumber(random))) }),
+  practice: {
+    concept: 'Ball or no ball?',
+    intro: 'BLAINE: Stay on the upper path, and read each machine from above. Over 50 drops a ball at your feet! If not, just walk on.',
+    hints: [
+      'Take 1 step right. Now you are above the first machine, and readNumber() works there.',
+      'An if can do without else. If the answer is no, the program simply goes on below the }.',
+      'For each machine: 1 step right, ask, maybe pickUp(), then 4 steps right. Put that in a loop.',
+    ],
+    start: { x: 2, y: 5 },
+    goal: { x: 17, y: 5 },
+    itemName: 'Poké Ball',
+    commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'readNumber', 'pickUp', 'collectBadge'],
+    ...prizes([73, 20, 88]),
+    vary: random => prizes([0, 1, 2].map(() => quizNumber(random))),
+    starter: `moveRight()
+if (readNumber() > 50) {
+  // There is a ball here
+}
+// Walk on to the next machine
+`,
+    solution: `for (let quiz = 0; quiz < 3; quiz++) {
+  moveRight()
+  if (readNumber() > 50) {
+    pickUp()
+  }
+  for (let i = 0; i < 4; i++) {
+    moveRight()
+  }
+}
+collectBadge()`,
+    victory: 'BLAINE: Hah! Sometimes the best answer is to do nothing at all! I tell my MAGMAR that every day. It never listens.',
+    people: [
+      { who: 'blaine', x: 18, y: 7, facing: 'left', says: ['Hah! The balls move on every run. So ask the machine, not your eyes!', 'Exactly 50 is not over 50. No ball for you!'] },
+      { who: 'superNerd', x: 4, y: 11, facing: 'up', says: [
+        'if without else? Of course. No means: do nothing, and carry on below the }.',
+        'pickUp() with nothing there ends the run. I dropped my notes finding that out.',
+      ] },
+    ],
+    sights: [3, 8, 13].map(x => ({ x, y: 6, w: 2, h: 2, name: 'the quiz machine', says: 'POKéMON QUIZ! Stand above my left side and call readNumber(). Over 50 wins a ball.' })),
+  },
 };

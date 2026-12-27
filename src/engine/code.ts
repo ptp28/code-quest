@@ -3,7 +3,7 @@ import { parse, tokenizer } from 'acorn';
 // Reads the player's program before it runs, to explain slips in plain words.
 
 export const COMMANDS = [
-  'moveUp', 'moveDown', 'moveLeft', 'moveRight', 'portal', 'pickUp', 'canMove', 'readNumber', 'takeGift', 'play', 'collectBadge', 'startGame',
+  'moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'portal', 'pickUp', 'canMove', 'readNumber', 'takeGift', 'play', 'collectBadge', 'startGame',
 ] as const;
 export type Command = typeof COMMANDS[number];
 
@@ -20,6 +20,17 @@ const plain = (name: string) => name.replace(/_/g, '').toLowerCase();
 export const sameLetters = (name: string, known: readonly string[]): string | undefined =>
   known.find(k => k !== name && plain(k) === plain(name));
 
+/** Finds the name that is one letter off: one missing, one extra, one wrong, or two swapped. */
+export const oneLetterOff = (name: string, known: readonly string[]): string | undefined =>
+  known.find(other => {
+    if (Math.min(name.length, other.length) < 4 || name === other) return false;
+    let i = 0;
+    while (name[i] === other[i]) i += 1;
+    const [a, b] = [name.slice(i), other.slice(i)];
+    return a.slice(1) === b.slice(1) || a.slice(1) === b || a === b.slice(1)
+      || (a[0] === b[1] && a[1] === b[0] && a.slice(2) === b.slice(2));
+  });
+
 const OPTIONS = { ecmaVersion: 2022, locations: true, allowReturnOutsideFunction: true } as const;
 export const KEYWORDS = ['for', 'while', 'if', 'else', 'function', 'let', 'const', 'return'];
 const PAIRS: Record<string, string> = { ')': '(', '}': '{', ']': '[' };
@@ -33,6 +44,8 @@ interface Token {
   kind: string;
   text: string;
   line: number;
+  start: number;
+  end: number;
 }
 
 function tokensOf(code: string): Token[] {
@@ -40,12 +53,29 @@ function tokensOf(code: string): Token[] {
   try {
     const reader = tokenizer(code, OPTIONS);
     for (let t = reader.getToken(); t.type.label !== 'eof'; t = reader.getToken()) {
-      tokens.push({ kind: t.type.label.replace('${', '{'), text: code.slice(t.start, t.end), line: t.loc!.start.line });
+      tokens.push({ kind: t.type.label.replace('${', '{'), text: code.slice(t.start, t.end), line: t.loc!.start.line, start: t.start, end: t.end });
     }
   } catch {
     // Unreadable from here on; what came before is still useful
   }
   return tokens;
+}
+
+/** Slips with text: a quote in the middle of it, or nothing to join it to what comes next. */
+function explainText(tokens: Token[]): Slip | undefined {
+  const isValue = (t: Token) => ['string', 'num'].includes(t.kind) || (t.kind === 'name' && !KEYWORDS.includes(t.text) && t.text !== 'of');
+  for (let i = 1; i < tokens.length; i += 1) {
+    const [last, next] = [tokens[i - 1], tokens[i]];
+    const { line } = next;
+    if (last.line === line && [last, next].some(t => t.kind === 'string') && isValue(last) && isValue(next)) {
+      if (last.kind === 'string' && next.kind === 'name' && last.end === next.start) {
+        return { line, message: `The ${last.text[0]} inside your text ends it too early. Put ${last.text[0] === '"' ? "' '" : '" "'} around this text instead.` };
+      }
+      if (last.text === 'log') return { line, message: "console.log needs brackets around the text: console.log('Hello')" };
+      return { line, message: `Something is missing between ${last.text} and ${next.text}. To join them, use +` };
+    }
+  }
+  return undefined;
 }
 
 /** Works out what is wrong with code that can't be read at all. */
@@ -73,7 +103,16 @@ function explainUnreadable(code: string, error: any): Slip {
     const right = capital.text.toLowerCase();
     return { line: capital.line, message: `Write ${right} in small letters, not ${capital.text}.` };
   }
-  if (/unterminated string/i.test(error.message)) return { line, message: 'This text is missing its closing quote.' };
+  if (/unterminated (string|template)/i.test(error.message)) return { line, message: 'This text is missing its closing quote.' };
+  // Phones like to put these in
+  const curly = lines.findIndex(l => /[‘’“”]/.test(l));
+  if (curly >= 0 && /unexpected character/i.test(error.message)) return { line: curly + 1, message: `These quotes are curly. Use straight ones: ' or "` };
+  const bare = lines[line - 1].replace(/(['"`]).*?\1/g, '');
+  if (/\d\s*x\s*\d/i.test(bare)) return { line, message: 'To multiply, write * and not x: 3 * 500' };
+  const unquoted = /console\.log\(\s*([^'"`()]*\w\s+\w[^'"`()]*)\)/.exec(lines[line - 1]);
+  if (unquoted) return { line, message: `Text needs quotes around it: console.log('${unquoted[1].trim()}')` };
+  const textSlip = explainText(tokens);
+  if (textSlip) return textSlip;
   if (/assigning to rvalue/i.test(error.message)) return { line, message: COMPARE };
 
   // Commas are a common slip in a for line, and lead to confusing errors elsewhere
@@ -118,19 +157,24 @@ function walk(node: any, visit: (node: any) => void): void {
   });
 }
 
-/** Names of the functions a program defines. Empty if it can't be read. */
-export function definedFunctions(code: string): string[] {
+/** Collects names from every part of a program. Empty if it can't be read. */
+function namesIn(code: string, find: (node: any) => any[]): string[] {
   const names: string[] = [];
   try {
-    walk(parse(code, OPTIONS), node => {
-      if (node.type === 'FunctionDeclaration') names.push(node.id.name);
-      if (node.type === 'VariableDeclarator' && /Function/.test(node.init?.type || '')) names.push(node.id.name);
-    });
+    walk(parse(code, OPTIONS), node => names.push(...find(node).filter(id => id?.name).map(id => id.name)));
   } catch {
     // Unreadable code defines nothing
   }
   return names;
 }
+
+/** Names of the functions a program defines. */
+export const definedFunctions = (code: string): string[] => namesIn(code, node =>
+  (node.type === 'FunctionDeclaration' || (node.type === 'VariableDeclarator' && /Function/.test(node.init?.type || '')) ? [node.id] : []));
+
+/** Every name a program makes: its functions, what goes into them, and whatever follows let or const. */
+export const definedNames = (code: string): string[] => namesIn(code, node =>
+  (node.type === 'VariableDeclarator' ? [node.id] : /Function/.test(node.type) ? [node.id, ...node.params] : []));
 
 /** Finds the first thing that would stop this program working, without running it. */
 export function findSlip(code: string): Slip | undefined {
@@ -151,7 +195,7 @@ export function findSlip(code: string): Slip | undefined {
     if (later) slip = { line, message: `You don't need ${later} here. Commands already wait for each other.` };
     if (node.type === 'ExpressionStatement' && node.expression.type === 'Identifier') {
       const { name } = node.expression;
-      if (isCommand(name) || functions.includes(name)) slip = { line, message: `${name} needs brackets to run: ${name}()` };
+      if (isCommand(name) || functions.includes(name)) slip = { line, message: `${name} needs brackets to run: ${name === 'move' && !functions.includes(name) ? "move('right')" : `${name}()`}` };
     }
     if (node.test && node.test.type === 'AssignmentExpression') slip = { line, message: COMPARE };
     if (node.test && node.test.type === 'ArrowFunctionExpression') slip = { line, message: 'To ask "at least", write >= instead of =>.' };
@@ -165,8 +209,12 @@ export function findSlip(code: string): Slip | undefined {
     if (unasked) {
       slip = { line, message: `${unasked.name} needs brackets to give an answer: ${ANSWERS[unasked.name]}` };
     }
+    if (node.type === 'CallExpression' && node.callee.name === 'move' && !functions.includes('move')
+      && node.arguments[0]?.type === 'Literal' && typeof node.arguments[1]?.value === 'number') {
+      slip = { line, message: 'move() always moves one step. For more steps, put it in a loop.' };
+    }
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.arguments.length
-      && isCommand(node.callee.name) && !['canMove', 'play'].includes(node.callee.name)) {
+      && isCommand(node.callee.name) && !['move', 'canMove', 'play'].includes(node.callee.name)) {
       const { name } = node.callee;
       slip = {
         line,

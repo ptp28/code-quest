@@ -33,14 +33,16 @@ export interface Quiz {
   number: number;
 }
 
-export type Snippet = 'for' | 'function' | 'while' | 'if';
+export type Snippet = 'for' | 'function' | 'while' | 'if' | 'console.log' | 'for of';
 
 /** What one town adds to Oak's notebook, the Codedex. */
 export interface Page {
   idea: string;
   teacher: string;
   says: string;
-  /** A few lines of code. Not the solution to the level. */
+  /** What the example does, in a few words. */
+  caption: string;
+  /** Up to 5 short lines, also shown on arrival. So it must not give away the way to the badge. */
   example: string;
 }
 
@@ -107,10 +109,21 @@ export interface Place {
    * whoever they walk into starts talking, and startGame() wins from anywhere.
    */
   isHome?: boolean;
+  /** The extra round offered once the town is won. */
+  practice?: Practice;
+  /** This is such a round, and not the town itself. */
+  isPractice?: boolean;
 }
+
+/**
+ * One more go at a town's idea, on the same map: whatever is given here replaces the town's own.
+ * `people` and `sights` only replace the ones on the same tile.
+ */
+export type Practice = Partial<Place> & Pick<Place, 'concept' | 'intro' | 'hints' | 'starter' | 'solution' | 'victory'>;
 
 /** A town that teaches an idea. */
 export interface LevelConfig extends Place {
   page: Page;
   starLines: number;
+  practice: Practice;
 }

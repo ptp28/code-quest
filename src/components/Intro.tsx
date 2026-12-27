@@ -41,7 +41,7 @@ const Choice: React.FC<{ onChoose: (player: Player) => void }> = ({ onChoose }) 
 
 interface IntroProps {
   onChoose: (player: Player) => void;
-  /** Left out the first time, when a choice has to be made. */
+  /** Left out at the start of a game. Later on, Oak only talks: the choice is made once. */
   onClose?: () => void;
 }
 
@@ -57,7 +57,7 @@ const Intro: React.FC<IntroProps> = ({ onChoose, onClose }) => {
       fullWidth
       PaperProps={{ sx: { bgcolor: '#f8f8f8', color: '#404040', border: '4px solid #2868a0', p: { xs: 2, sm: 3 }, lineHeight: 1.9 } }}
     >
-      {hasHeard ? <Choice onChoose={onChoose} /> : <OakTalk lines={OPENING} onDone={() => setHasHeard(true)} />}
+      {hasHeard ? <Choice onChoose={onChoose} /> : <OakTalk lines={OPENING} onDone={onClose || (() => setHasHeard(true))} />}
     </Dialog>
   );
 };

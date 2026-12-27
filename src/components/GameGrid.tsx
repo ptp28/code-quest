@@ -163,8 +163,8 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
     <Box
       sx={{
         position: 'relative',
-        // As large as fits in the space around it. On a phone that is the full width
-        width: { xs: '100%', md: `min(100cqw, 100cqh * ${ratio} )` },
+        // As large as fits in the space around it. On a phone it leaves room for the code and Run
+        width: { xs: `min(100%, 215px * ${ratio})`, sm: `min(100%, max(215px, 45vh) * ${ratio})`, md: `min(100cqw, 100cqh * ${ratio} )` },
         m: 'auto',
         border: '4px solid #282830',
         borderRadius: '6px',
@@ -247,6 +247,8 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
             borderRadius: '4px',
             cursor: 'pointer',
             '&:focus-visible': { outline: '3px solid #f8d030' },
+            // People are small on a phone, so a finger may land beside them
+            '@media (pointer: coarse)': { '&::after': { content: '""', position: 'absolute', inset: '-8px' } },
             '@media (hover: hover)': { '&:hover': { outline: '3px solid #f8d030' } },
           }}
         />
@@ -268,8 +270,8 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
 
       {state.won && (
         <LevelCompleteBanner
-          title={level.isHome ? 'YOUR JOURNEY BEGINS!' : 'LEVEL COMPLETED!'}
-          badgeName={level.badge.name}
+          title={level.isHome ? 'YOUR JOURNEY BEGINS!' : level.isPractice ? 'WELL PRACTISED!' : 'LEVEL COMPLETED!'}
+          badgeName={level.isPractice ? level.concept : level.badge.name}
           isPixelArt={level.badge.isItem}
           badgeImage={spriteUrl(`badges/${level.badge.sprite}`)}
         />

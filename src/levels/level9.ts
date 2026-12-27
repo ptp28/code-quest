@@ -46,7 +46,8 @@ export const level9: LevelConfig = {
     idea: 'PROGRAM',
     teacher: 'GIOVANNI',
     says: 'Every other page, working together. Nobody writes it all at once. Build one part, run it, then build the next.',
-    example: ["while (canMove('right')) {", '  moveRight()', '}', 'portal()', '// Now the next part'].join('\n'),
+    caption: 'One part at a time:',
+    example: ['// Run this part first', 'moveRight()', '// Then add the next', 'moveLeft()'].join('\n'),
   },
   starter: "// One part at a time. The tunnel:\nwhile (canMove('right')) {\n  moveRight()\n}\n",
   solution: `function go(move, steps) {
@@ -70,7 +71,7 @@ go(moveRight, 2)
 go(moveUp, 5)
 collectBadge()`,
   starLines: 20,
-  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'portal', 'pickUp', 'canMove', 'readNumber', 'collectBadge'],
+  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'portal', 'pickUp', 'canMove', 'readNumber', 'collectBadge'],
   snippets: ['for', 'function', 'while', 'if'],
   scenery: 'viridian',
   portalStyle: 'pad',
@@ -95,4 +96,72 @@ collectBadge()`,
   ],
   ...layout(13, 64),
   vary: random => layout(4 + Math.floor(random() * 14), quizNumber(random)),
+  practice: {
+    concept: 'The spare key',
+    intro: 'GIOVANNI: My spare key is behind the quiz. Fetch it, return the way you went, and leave by the tunnel. I shall not say please.',
+    hints: [
+      'One part at a time. First finish the upper path: down 2, then pickUp(). Then return: up 2, left4(), down 2.',
+      'The lower path is the same trip, with up and down changed over. One function trip(there, back) with move(there) and move(back) can do both.',
+      "After the last }: left 2, then portal(). Now the tunnel runs the other way: while (canMove('left')) { moveLeft() }.",
+    ],
+    start: { x: 4, y: 11 },
+    goal: { x: 2, y: 16 },
+    items: [{ x: 8, y: 11 }],
+    itemName: 'Spare Key',
+    starter: `function right4() {
+  for (let i = 0; i < 4; i++) moveRight()
+}
+function left4() {
+  for (let i = 0; i < 4; i++) moveLeft()
+}
+if (readNumber() > 50) {
+  moveUp()
+  moveUp()
+  right4()
+  // Down 2, take the key, and return
+} else {
+  // The lower path: the same trip, with up and down changed over
+}
+// Then the pad, and the tunnel
+`,
+    solution: `function right4() {
+  for (let i = 0; i < 4; i++) moveRight()
+}
+function left4() {
+  for (let i = 0; i < 4; i++) moveLeft()
+}
+if (readNumber() > 50) {
+  moveUp()
+  moveUp()
+  right4()
+  moveDown()
+  moveDown()
+  pickUp()
+  moveUp()
+  moveUp()
+  left4()
+  moveDown()
+  moveDown()
+} else {
+  moveDown()
+  moveDown()
+  right4()
+  moveUp()
+  moveUp()
+  pickUp()
+  moveDown()
+  moveDown()
+  left4()
+  moveUp()
+  moveUp()
+}
+moveLeft()
+moveLeft()
+portal()
+while (canMove('left')) {
+  moveLeft()
+}
+collectBadge()`,
+    victory: 'GIOVANNI: You came back. With the key. Nobody ever comes back with the key. Hmph. You may keep the pen.',
+  },
 };

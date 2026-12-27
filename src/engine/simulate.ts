@@ -1,6 +1,6 @@
 import { Place } from '../levels/types';
 import { Direction, Position } from '../types';
-import { Command, COMMANDS, KEYWORDS, definedFunctions, findSlip, sameLetters } from './code';
+import { Command, COMMANDS, KEYWORDS, definedFunctions, definedNames, findSlip, isCommand, oneLetterOff, sameLetters } from './code';
 import { buildLevel, charAt, covers, distance, key, occupiedCells, same, sleeperCells, talkersIn, WALKABLE } from './map';
 import { Frame, GameState, RunResult } from './types';
 
@@ -43,34 +43,48 @@ export const startState = (level: Place): GameState => ({
 const HEADER_LINES = 3;
 
 /** The player's lines in an error stack, innermost first. */
-function linesFrom(stack: string | undefined, code: string): number[] {
+export function linesFrom(stack: string | undefined, code: string): number[] {
   const last = code.split('\n').length;
   return ((stack || '').match(/(?:<anonymous>|> Function):\d+:\d+/g) || [])
     .map(part => Number(part.split(':')[1]) - HEADER_LINES)
     .filter(line => line >= 1 && line <= last);
 }
 
-/** Turns the browser's wording into something a beginner can act on. */
-function explain(err: unknown, code: string): string {
+/** Turns the browser's wording into something a beginner can act on. On a route, `given` has the names to use there. */
+export function explain(err: unknown, code: string, given?: string[]): string {
   const text = err instanceof Error ? err.message : String(err);
   const early = /'(.+)' before initialization/.exec(text);
   if (early) return `You use ${early[1]} before the line that makes it. Move that line up.`;
   const unknown = /^(?:Can't find variable: )?([\w$]+)(?: is not defined)?$/.exec(text);
   if (unknown && err instanceof ReferenceError) {
     const name = unknown[1];
-    const near = sameLetters(name, [...COMMANDS, ...KEYWORDS, 'console', ...definedFunctions(code)]);
+    if (given && isCommand(name)) return `There is nobody to walk here, so ${name}() does nothing. This program works with text and numbers.`;
+    const made = definedNames(code);
+    if (made.includes(name)) return `${name} only exists inside the { } where it was made. To use it here too, make it above them.`;
+    const known = [...(given || COMMANDS), ...KEYWORDS, 'console', ...made];
+    const near = sameLetters(name, known);
     if (near) return `There is no ${name}. Did you mean ${near}? Capital letters matter.`;
-    if (name === 'print') return 'To print something in JavaScript, use console.log().';
+    const close = oneLetterOff(name, known);
+    if (close) return `There is no ${name}. Did you mean ${close}?`;
+    if (name === 'print' || name === 'log') return 'To print something in JavaScript, use console.log().';
     if (name in STEP) return `Put quotes around ${name}, like this: '${name}'`;
     if (new RegExp(`\\b${name}\\s*=[^=]`).test(code)) return `Write let before ${name} the first time you use it: let ${name}`;
     if (new RegExp(`\\bplay\\(\\s*${name}\\b`).test(code)) return `I don't know what ${name} is. Give the gift's tune a name first: const ${name} = takeGift()`;
-    return `I don't know what ${name} is. Check the spelling.`;
+    return `I don't know what ${name} is. ${given ? `Is it text? Then it needs quotes: '${name}'` : 'Check the spelling.'}`;
+  }
+  if (/console\.\w+ is not a function/.test(text)) return 'Write console.log() just like that, in small letters.';
+  if (/constant variable|assignment to const|readonly property/i.test(text)) return 'A const never changes. For a value that does, use let.';
+  const uncallable = /([\w$]+) is not a function/.exec(text);
+  if (uncallable) {
+    return isCommand(uncallable[1])
+      ? `${uncallable[1]} is already a command. Give yours another name.`
+      : `${uncallable[1]} is not a function, so ( ) can't follow it.`;
   }
   if (err instanceof RangeError) return 'A function keeps calling itself and never stops.';
   return text;
 }
 
-function printable(value: unknown): string {
+export function printable(value: unknown): string {
   if (typeof value !== 'object') return String(value);
   try {
     return JSON.stringify(value);
@@ -149,6 +163,17 @@ export function simulate(baseLevel: Place, seed: number, code: string, from?: Ga
     return char ? NAMES[char] || 'the edge of the path' : 'the edge of the map';
   };
 
+  const readDirection = (command: string, given: unknown): Direction => {
+    if (over) throw over;
+    const known = Object.keys(STEP) as Direction[];
+    const way = known.find(d => d === given);
+    if (way) return way;
+    const near = typeof given === 'string' && known.find(d => d === given.trim().toLowerCase());
+    if (near) end(`Write '${near}' in small letters, without spaces: ${command}('${near}')`);
+    if (typeof given === 'string') end(`'${given}' is not a direction. Use 'up', 'down', 'left' or 'right'.`);
+    return end(`${command} needs a direction in quotes: ${command}('up'), 'down', 'left' or 'right'.`);
+  };
+
   const slide = (line?: number) => {
     let arrow = ARROWS[charAt(level, state.position) || ''];
     // A ring of arrows would spin forever, so stop after crossing the map a few times
@@ -161,7 +186,7 @@ export function simulate(baseLevel: Place, seed: number, code: string, from?: Ga
     }
   };
 
-  const move = (direction: Direction, name: string) => {
+  const step = (direction: Direction, name: string) => {
     const line = begin();
     const next = ahead(direction);
     const isGate = charAt(level, next) === 'G';
@@ -195,10 +220,14 @@ export function simulate(baseLevel: Place, seed: number, code: string, from?: Ga
   };
 
   const api: Record<Command, (...args: any[]) => unknown> = {
-    moveUp: () => move('up', 'moveUp()'),
-    moveDown: () => move('down', 'moveDown()'),
-    moveLeft: () => move('left', 'moveLeft()'),
-    moveRight: () => move('right', 'moveRight()'),
+    moveUp: () => step('up', 'moveUp()'),
+    moveDown: () => step('down', 'moveDown()'),
+    moveLeft: () => step('left', 'moveLeft()'),
+    moveRight: () => step('right', 'moveRight()'),
+    move: (direction: unknown) => {
+      const way = readDirection('move', direction);
+      step(way, `move('${way}')`);
+    },
     portal: () => {
       const line = begin();
       const pair = (level.portals || []).find(([a, b]) => same(a, state.position) || same(b, state.position));
@@ -221,10 +250,7 @@ export function simulate(baseLevel: Place, seed: number, code: string, from?: Ga
     canMove: (direction: unknown) => {
       if (over) throw over;
       if (++checks > MAX_CHECKS) endless();
-      if (typeof direction !== 'string' || !(direction in STEP)) {
-        end("canMove needs a direction in quotes: canMove('up'), 'down', 'left' or 'right'.");
-      }
-      return isOpen(ahead(direction as Direction));
+      return isOpen(ahead(readDirection('canMove', direction)));
     },
     readNumber: () => {
       const line = begin();
@@ -290,8 +316,9 @@ export function simulate(baseLevel: Place, seed: number, code: string, from?: Ga
   const playerConsole = { log: print(''), info: print(''), warn: print('Warning: '), error: print('Error: ') };
 
   try {
+    // In a block of its own, so a program may use the name of a command for something else
     // eslint-disable-next-line no-new-func
-    const program = new Function(...COMMANDS, 'console', `"use strict";\n${code}\n`);
+    const program = new Function(...COMMANDS, 'console', `"use strict"; {\n${code}\n}`);
     program(...COMMANDS.map(name => api[name]), playerConsole);
   } catch (err) {
     if (!over) {
@@ -311,8 +338,12 @@ function explainUnfinished(level: Place, state: GameState, didSomething: boolean
   if (!level.isHome && same(state.position, level.goal)) return `You're standing on the ${level.badge.name}! Now add collectBadge().`;
   if (!didSomething) {
     const unused = definedFunctions(code).find(name => (code.match(new RegExp(`\\b${name}\\b`, 'g')) || []).length === 1);
-    return unused
-      ? `You taught the game ${unused}, but never used it. Write ${unused}() below it.`
+    if (unused) return `You taught the game ${unused}, but never used it. Write ${unused}() below it.`;
+    const replaced = definedFunctions(code).find(isCommand);
+    if (replaced) return `${replaced} is already a command. Give your function another name.`;
+    const hasActions = COMMANDS.some(name => name !== 'canMove' && new RegExp(`^[^/\n]*\\b${name}\\(`, 'm').test(code));
+    return hasActions
+      ? 'Nothing happened. Your loop or if asked a question first, and the answer was no.'
       : 'Your program has no commands to follow yet.';
   }
   if (level.isHome) return 'No mistakes so far! Your next program carries on from here. Ready for the road? Then write startGame().';

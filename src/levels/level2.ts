@@ -19,7 +19,8 @@ export const level2: LevelConfig = {
     idea: 'SEQUENCE',
     teacher: 'MISTY',
     says: 'The order of the commands. Each one starts where the last one ended, so swapping two can land you in the river.',
-    example: ['moveRight()', 'portal()', 'moveDown()'].join('\n'),
+    caption: 'Onto a cave, through it, and on:',
+    example: ['moveUp()', 'portal()', 'moveLeft()'].join('\n'),
   },
   starter: '// Walk to the cave first\nmoveRight()\n',
   solution: [...steps('moveRight', 4), 'portal()', ...steps('moveDown', 3), ...steps('moveRight', 6), 'collectBadge()'].join('\n'),
@@ -70,4 +71,18 @@ export const level2: LevelConfig = {
       'I told SLOWBRO to dive yesterday. It should get there by tomorrow.',
     ] },
   ],
+  practice: {
+    concept: "Slowbro's list",
+    intro: 'SLOWBRO wrote the way home. Every command it needs is there, but two are in the wrong place. Run it, then put them right.',
+    hints: [
+      'Run the list as it is. The first red line is where SLOWBRO goes wrong.',
+      'You reach the cave after the third moveUp(). What should happen there, before you walk left?',
+      'To move a line, delete it and add it again with its button. portal() goes after moveUp(), and collectBadge() goes last.',
+    ],
+    start: { x: 9, y: 7 },
+    goal: { x: 4, y: 17 },
+    starter: [...steps('moveLeft', 2), ...steps('moveUp', 3), ...steps('moveLeft', 3), 'portal()', 'collectBadge()', 'moveDown()'].join('\n') + '\n',
+    solution: [...steps('moveLeft', 2), ...steps('moveUp', 3), 'portal()', ...steps('moveLeft', 3), 'moveDown()', 'collectBadge()'].join('\n'),
+    victory: 'SLOWBRO looks at the list. It looks at you. It says: "...Slow?" That means: you found my mistakes. Thank you.',
+  },
 };

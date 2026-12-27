@@ -1,7 +1,7 @@
 import { expect, test } from '@jest/globals';
 import { ATLAS } from '../sprites/atlas';
 import { existsSync, readFileSync } from 'fs';
-import { GYMS, LEVELS, Place, PLACES } from '../levels';
+import { GYMS, LEVELS, Place, PLACES, ROUNDS } from '../levels';
 import { FILES, MUSIC } from '../sounds';
 import { COMMANDS, countLines, definedFunctions, findSlip } from './code';
 import { buildLevel, charAt, key, mapSize, occupiedCells, sleeperCells, talkersIn, WALKABLE } from './map';
@@ -71,10 +71,49 @@ function checkMap(level: Place) {
     }
     const walkable = built.map.join('').split('').filter(c => WALKABLE.includes(c)).length;
     expect(seen.size).toBe(walkable);
-    [...(built.isHome ? [] : [built.goal]), ...(built.exits || []), ...(built.gift ? [built.gift] : []), ...(built.items || []), ...(built.quizzes || []).flatMap(q => [q.at, q.yes, q.no])]
+    [...(built.isHome ? [] : [built.goal]), ...(built.exits || []), ...(built.gift ? [built.gift] : []), ...(built.items || []),
+      ...(built.quizzes || []).flatMap(q => (built.isPractice ? [q.at] : [q.at, q.yes, q.no]))]
       .forEach(p => expect(seen.has(key(p))).toBe(true));
   });
 }
+
+/** Programs that miss the point of each practice round, so they must not win it. */
+const SHORTCUTS: string[][] = [
+  ['moveLeft()\nmoveLeft()\nmoveLeft()\ncollectBadge()'],
+  [ROUNDS[2].solution.replace('portal()\n', '').replace('moveDown()', 'portal()\nmoveDown()')],
+  [ROUNDS[3].starter.replace('i < 6', 'i < 5'), ROUNDS[3].solution.replace('i < 5', 'i < 6')],
+  [ROUNDS[4].solution.replace('  pickUp()\n', ''), ROUNDS[4].solution.replace('  pickUp()\n', '').replace('}\n', '}\npickUp()\n')],
+  [ROUNDS[5].solution.replace('play(song)', "play('song')"), ROUNDS[5].solution.replace('play(song)', "play('so mi do')"), ROUNDS[5].solution.replace('const song = ', '')],
+  [ROUNDS[6].solution.replace('  pickUp()\n', ''), 'moveLeft()\n' + ROUNDS[6].solution.split('}\nmoveLeft()')[0] + '}\nsearchPond()\nsearchPond()\nsearchPond()\ncollectBadge()'],
+  [ROUNDS[7].solution.replace('i < 2', 'i < 3'), ROUNDS[7].solution.replace("while (canMove('left')) {", 'for (let j = 0; j < 4; j++) {')],
+  [ROUNDS[8].solution.replace('> 50', '>= 50'), ROUNDS[8].solution.replace('readNumber() > 50', 'true'), ROUNDS[8].solution.replace('    pickUp()\n', '')],
+  [ROUNDS[9].solution.replace('readNumber() > 50', 'true'), ROUNDS[9].solution.replace(/ {2}pickUp\(\)\n/g, ''), ROUNDS[9].solution.replace("while (canMove('left')) {", 'for (let j = 0; j < 13; j++) {')],
+];
+
+LEVELS.forEach((level, index) => {
+  const round = ROUNDS[index + 1];
+
+  test(`Practice ${index + 1}: can be won every time, but not with a shortcut or the town's own solution`, () => {
+    SEEDS.forEach(seed => {
+      const result = simulate(round, seed, round.solution);
+      expect({ seed, won: result.won, error: result.error }).toEqual({ seed, won: true, error: undefined });
+    });
+    [round.starter, level.solution, ...SHORTCUTS[index]].forEach(code => {
+      expect([code, findSlip(code)]).toEqual([code, undefined]);
+      expect([code, simulateAll(round, SEEDS, code).won]).toEqual([code, false]);
+    });
+    const used: string[] = round.solution.match(/\w+(?=\()/g) || [];
+    COMMANDS.filter(name => used.includes(name)).forEach(name => expect(round.commands).toContain(name));
+  });
+
+  test(`Practice ${index + 1}: the map is sound, and everyone replaced was there`, () => {
+    checkMap(round);
+    const { people = [], sights = [] } = level.practice;
+    people.forEach(person => expect(round.people).toContain(person));
+    sights.forEach(sight => expect(round.sights).toContain(sight));
+    expect(round.intro.length).toBeLessThanOrEqual(135);
+  });
+});
 
 const lose = (level: number, code: string) => {
   const result = simulateAll(LEVELS[level - 1], SEEDS.slice(0, 12), code);
@@ -144,7 +183,7 @@ test('Snorlax only wakes to the tune Mr. Fuji gave on this run', () => {
   expect(change('play(tune)', 'play()')).toMatch(/needs a tune/);
   expect(change('play(tune)\n', '')).toMatch(/walked into the sleeping Snorlax/);
   expect(change('play(tune)', 'play(takeGift)')).toMatch(/takeGift needs brackets/);
-  expect(change('play(tune)', 'movRight()')).toMatch(/what movRight is. Check the spelling/);
+  expect(change('play(tune)', 'movRight()')).toMatch(/Did you mean moveRight/);
   expect(change('const tune = takeGift()\n', 'play(tune)\nconst tune = takeGift()\n')).toMatch(/You use tune before/);
   expect(change('takeGift()', 'takeGift')).toMatch(/takeGift needs brackets/);
   expect(change('const tune = takeGift()', 'takeGift()')).toMatch(/const tune = takeGift\(\)/);
@@ -206,6 +245,15 @@ test.each([
   ['let n = readNumber\nmoveUp()', 1, /needs brackets/],
   ['while (canMove) moveUp()', 1, /needs brackets/],
   ['moveRight(3)', 1, /one step/],
+  ["move('right', 3)", 1, /one step.*loop/],
+  ['move', 1, /move\('right'\)/],
+  ['move()', 1, /direction in quotes/],
+  ['move(right)', 1, /Put quotes around right/],
+  ["moveRight()\nmove('Right')", 2, /small letters.*move\('right'\)/],
+  ["move('rigth')", 1, /'rigth' is not a direction/],
+  ["canMove('north')", 1, /'north' is not a direction/],
+  ["Move('up')", 1, /Did you mean move/],
+  ["move('left')\nmove('left')\nmove('left')\nmove('left')\nmove('left')\nmove('left')", undefined, /move\('left'\) walked into/],
   ['go right', 1, /don't understand "go right"/],
   ['For (let i = 0; i < 3; i++) {\n  moveUp()\n}', 1, /small letters/],
   ['for (let i = 0, i < 3, i++) {\n  moveUp()\n}', 1, /two ; marks/],
@@ -239,6 +287,9 @@ test.each([
   ['function go() { go() }\ngo()', undefined, /keeps calling itself/],
   ['function walk() {\n  moveRight()\n}', undefined, /never used it. Write walk\(\)/],
   ['', undefined, /no commands/],
+  ['function moveUp() {}\nmoveUp()', undefined, /already a command/],
+  ['const moveUp = 3\nmoveUp()', 2, /already a command/],
+  ["while (false) {\n  moveUp()\n}", undefined, /the answer was no/],
 ])('explains: %s', (code, line, message) => {
   expect(simulate(LEVELS[0], 1, code)).toMatchObject({
     error: expect.stringMatching(message),
@@ -256,6 +307,40 @@ test('ordinary JavaScript is left alone', () => {
   styles.forEach(code => expect(simulate(LEVELS[0], 1, code)).toMatchObject({ won: true }));
 });
 
+test('move() takes a direction from anywhere, and gives way to a name of the player\'s own', () => {
+  const programs = [
+    "for (const way of ['right', 'right', 'right', 'up', 'up']) move(way)\ncollectBadge()",
+    "['right', 'right', 'right', 'up', 'up'].forEach(move)\ncollectBadge()",
+    "const way = 'right'\nwhile (canMove(way)) move(way)\nmove('up')\nmove('up')\ncollectBadge()",
+    'const move = moveRight\nmove()\nmove()\nmove()\nmoveUp()\nmoveUp()\ncollectBadge()',
+    "function move(way, steps) {\n  for (let i = 0; i < steps; i++) way()\n}\nmove(moveRight, 3)\nmove(moveUp, 2)\ncollectBadge()",
+  ];
+  programs.forEach(code => expect([code, simulate(LEVELS[0], 1, code).won]).toEqual([code, true]));
+  const same = (code: string) => simulate(LEVELS[0], 1, code).frames.map(({ state, sound }) => ({ state, sound }));
+  expect(same("move('right')\nmove('up')")).toEqual(same('moveRight()\nmoveUp()'));
+});
+
+test('move() earns no star that was out of reach before', () => {
+  const trip = (go: string, up: string, down: string, right: string) => `function go(way, n) {
+  for (let i = 0; i < n; i++) ${go}
+}
+function trip(there, back, n) {
+  go(there, 2)
+  go(${right}, n)
+  go(back, 2)
+}
+`;
+  const quiz = (n: number, up: string, down: string) => `if (readNumber() > 50) trip(${up}, ${down}, ${n})\nelse trip(${down}, ${up}, ${n})\n`;
+  const lengths = [["move(way)", "'up'", "'down'", "'right'"], ['way()', 'moveUp', 'moveDown', 'moveRight']].map(([go, up, down, right]) => {
+    const cinnabar = `${trip(go, up, down, right)}for (let q = 0; q < 3; q++) {\n${quiz(5, up, down)}}\ncollectBadge()`;
+    expect(simulateAll(LEVELS[7], SEEDS, cinnabar)).toMatchObject({ won: true });
+    const viridian = `${trip(go, up, down, right)}while (canMove('right')) moveRight()\nportal()\ngo(${right}, 2)\n${quiz(4, up, down)}go(${right}, 2)\npickUp()\ngo(${right}, 2)\ngo(${up}, 5)\ncollectBadge()`;
+    expect(simulateAll(LEVELS[8], SEEDS, viridian)).toMatchObject({ won: true });
+    return [countLines(cinnabar), countLines(viridian)];
+  });
+  expect(lengths[0]).toEqual(lengths[1]);
+});
+
 test('a flood of printing is cut short', () => {
   expect(simulate(LEVELS[0], 1, 'for (let i = 0; i < 100000; i++) console.log(i)').frames.length).toBe(200);
 });
@@ -265,9 +350,10 @@ test('lines are counted by statement, so joining them up does not earn a star', 
   expect(countLines('// note\n\nfor (let i = 0; i < 3; i++) {\n  moveUp(); // up\n}\n/* a\nb */')).toBe(3);
 });
 
-test('the examples in the Codedex are correct code, and only use commands that exist', () => {
+test('the examples shown on arrival are short, correct, and only use commands that exist', () => {
   LEVELS.forEach(({ page }) => {
     expect([page.idea, findSlip(page.example)]).toEqual([page.idea, undefined]);
+    expect(page.example.split('\n').length).toBeLessThanOrEqual(5);
     // A misspelt command is still correct code, so look at the names too; console.log() has a dot before it
     const known: string[] = [...COMMANDS, ...definedFunctions(page.example)];
     const called = page.example.match(/(?<![.\w])\w+(?=\()/g) || [];

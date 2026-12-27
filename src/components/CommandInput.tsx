@@ -12,7 +12,7 @@ interface CommandInputProps {
   onRun: () => void;
   onStop: () => void;
   /** Runs one command straight away, for exploring. */
-  onTry: (command: string) => void;
+  onTry?: (command: string) => void;
   isRunning: boolean;
   commands: Command[];
   snippets: Snippet[];
@@ -21,7 +21,18 @@ interface CommandInputProps {
   errorLine?: number;
   /** More buttons, shown next to Run. */
   children?: React.ReactNode;
+  /** Smaller ones, in the last row. */
+  tools?: React.ReactNode;
 }
+
+/** The last row, tighter in a narrow panel so its buttons stay on one line. */
+const TOOLS = {
+  '& .MuiButton-root': { minWidth: 32, px: 0.75 },
+  '@container (max-width: 360px)': {
+    '&, & > div': { columnGap: '4px' },
+    '& .MuiButton-root': { minWidth: 26, px: '3px', fontSize: '0.75rem', letterSpacing: 0 },
+  },
+};
 
 const LINE_HEIGHT = 22;
 const PADDING = 10;
@@ -31,6 +42,8 @@ const SNIPPETS: Record<Snippet, string> = {
   function: 'function myMoves() {\n  \n}',
   while: "while (canMove('right')) {\n  \n}",
   if: 'if (readNumber() > 50) {\n  \n} else {\n  \n}',
+  'console.log': "console.log('')",
+  'for of': 'for (const thing of list) {\n  \n}',
 };
 /**
  * How each command appears in the editor. `insert` goes on a line of its own unless it is `inline`.
@@ -41,6 +54,7 @@ const BUTTONS: Record<Command, { insert: string; inline?: boolean; tryLabel?: st
   moveDown: { insert: 'moveDown()', tryLabel: '↓' },
   moveLeft: { insert: 'moveLeft()', tryLabel: '←' },
   moveRight: { insert: 'moveRight()', tryLabel: '→' },
+  move: { insert: "move('right')" },
   portal: { insert: 'portal()', tryLabel: 'Portal' },
   pickUp: { insert: 'pickUp()', tryLabel: 'Pick up' },
   takeGift: { insert: 'const tune = takeGift()', tryLabel: 'Take gift' },
@@ -52,7 +66,7 @@ const BUTTONS: Record<Command, { insert: string; inline?: boolean; tryLabel?: st
 };
 
 const CommandInput: React.FC<CommandInputProps> = ({
-  code, onChange, onRun, onStop, onTry, isRunning, commands, snippets, activeLine, errorLine, children,
+  code, onChange, onRun, onStop, onTry, isRunning, commands, snippets, activeLine, errorLine, children, tools,
 }) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -63,8 +77,10 @@ const CommandInput: React.FC<CommandInputProps> = ({
   /** Types text at the cursor, keeping the browser's own undo working. */
   const typeText = (text: string) => {
     const input = inputRef.current!;
-    input.focus();
-    if (!document.execCommand('insertText', false, text)) {
+    // On a phone, focus would bring up the keyboard, right over the buttons
+    const isTouch = window.matchMedia('(pointer: coarse)').matches && document.activeElement !== input;
+    if (!isTouch) input.focus();
+    if (isTouch || !document.execCommand('insertText', false, text)) {
       input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
       onChange(input.value);
     }
@@ -112,6 +128,12 @@ const CommandInput: React.FC<CommandInputProps> = ({
     layerRef.current!.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
   };
 
+  // Until the player clicks somewhere else, the buttons add code at the end
+  useEffect(() => {
+    const input = inputRef.current!;
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, []);
+
   // Keep the line being played, or the one with the mistake, in view
   useEffect(() => {
     const input = inputRef.current!;
@@ -128,13 +150,15 @@ const CommandInput: React.FC<CommandInputProps> = ({
           position: 'relative',
           display: 'flex',
           flex: '1 1 auto',
-          minHeight: { xs: 200, md: 66 },
-          height: { xs: 260, md: 66 },
+          minHeight: { xs: 190, md: 66 },
+          height: { xs: 190, md: 66 },
           overflow: 'hidden',
           bgcolor: '#181c28',
           border: '3px solid #485070',
           borderRadius: '8px',
           font: `14px/${LINE_HEIGHT}px Menlo, Consolas, monospace`,
+          // An iPhone zooms in on smaller text as soon as one taps it
+          '@supports (-webkit-touch-callout: none)': { fontSize: '16px' },
           '&:focus-within': { borderColor: '#f8d030' },
         }}
       >
@@ -214,14 +238,22 @@ const CommandInput: React.FC<CommandInputProps> = ({
         {children}
       </Box>
 
-      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" role="group" aria-label="Try one step">
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Look:</Typography>
-        {commands.filter(command => BUTTONS[command].tryLabel).map(command => (
-          <Button key={command} size="small" variant="outlined" sx={{ minWidth: 34, px: 0.75 }} aria-label={`${command}()`} title={`${command}()`} disabled={isRunning} onClick={() => onTry(`${command}()`)}>
-            {BUTTONS[command].tryLabel}
-          </Button>
-        ))}
-      </Stack>
+      <Box sx={{ containerType: 'inline-size' }}>
+        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" sx={TOOLS}>
+          {onTry && (
+            <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" role="group" aria-label="Explore, one step at a time">
+              {/* The arrows speak for themselves where the row would not fit otherwise */}
+              <Typography variant="body2" sx={{ color: 'text.secondary', '@container (max-width: 380px)': { display: 'none' } }}>Explore:</Typography>
+              {commands.filter(command => BUTTONS[command].tryLabel).map(command => (
+                <Button key={command} size="small" variant="outlined" aria-label={`${command}()`} title={`${command}()`} disabled={isRunning} onClick={() => onTry(`${command}()`)}>
+                  {BUTTONS[command].tryLabel}
+                </Button>
+              ))}
+            </Stack>
+          )}
+          {tools}
+        </Stack>
+      </Box>
     </Box>
   );
 };

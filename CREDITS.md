@@ -1,6 +1,6 @@
 # Credits
 
-Codedex Quest is a fan-made game, built for fun and for learning. It is not for sale, and nobody earns anything from it.
+Code Quest is a fan-made game, built for fun and for learning. It is not for sale, and nobody earns anything from it.
 
 **No copyright infringement is intended.** Pokémon, its characters, art, music and sound effects belong to Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon Company, and Pokémon GO to them and Niantic. This project is not affiliated with, endorsed by or sponsored by any of them. If you own something used here and want it removed, it will be.
 

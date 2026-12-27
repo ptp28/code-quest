@@ -34,33 +34,33 @@ export const TypedText: React.FC<{ text: string }> = ({ text }) => (
 );
 
 /** FireRed-style message window. */
-const DialogBox: React.FC<{ text: string; image?: string; isPixelArt?: boolean; children?: React.ReactNode }> = ({ text, image, isPixelArt, children }) => (
+const DialogBox: React.FC<{ text: string; image?: React.ReactNode; children?: React.ReactNode }> = ({ text, image, children }) => (
   <Box
     sx={{
       // The same height for every message, so the map above never changes size
-      minHeight: 104,
+      minHeight: { xs: 84, sm: 104 },
       height: { md: 152 },
       flexShrink: 0,
       overflowY: { md: 'auto' },
       px: 2,
-      py: { xs: 1.25, md: 0.5 },
+      py: 0.5,
       display: 'flex',
       flexWrap: { xs: 'wrap', md: 'nowrap' },
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: { xs: 2, md: 1.5, lg: 2 },
+      gap: { xs: 1, md: 1.5, lg: 2 },
       bgcolor: '#f8f8f8',
       color: '#404040',
       border: '4px solid #2868a0',
       borderRadius: '10px',
       boxShadow: 'inset 0 0 0 3px #a0d0e0',
       fontFamily: PIXEL_FONT,
-      fontSize: { xs: '0.75rem', sm: '0.85rem', md: 'clamp(0.62rem, 0.95vw, 0.85rem)' },
-      lineHeight: { xs: 1.7, md: 1.5 },
+      fontSize: { xs: '0.66rem', sm: '0.85rem', md: 'clamp(0.62rem, 0.95vw, 0.85rem)' },
+      lineHeight: 1.5,
       textShadow: '1px 1px 0 #d0d0c8',
     }}
   >
-    {image && <Box component="img" src={image} alt="" sx={{ width: { xs: 56, md: 40, lg: 56 }, imageRendering: isPixelArt ? 'pixelated' : 'auto' }} />}
+    {image}
     <Box sx={{ flex: '1 1 220px' }}><TypedText text={text} /></Box>
     {children}
   </Box>

@@ -17,7 +17,8 @@ export const level1: LevelConfig = {
     idea: 'COMMAND',
     teacher: 'BROCK',
     says: 'One step at a time. A name with brackets means: do it now. Each line waits for the one above it to finish.',
-    example: ['moveRight()', 'moveRight()', 'moveUp()'].join('\n'),
+    caption: 'Up one step, and down again:',
+    example: ['moveUp()', 'moveDown()'].join('\n'),
   },
   starter: '// Add more steps below\nmoveRight()\n',
   solution: ['moveRight()', 'moveRight()', 'moveRight()', 'moveUp()', 'moveUp()', 'collectBadge()'].join('\n'),
@@ -53,4 +54,22 @@ export const level1: LevelConfig = {
       'I came down from MT. MOON to see the space shuttle. Then I saw the rock in this front yard. What a rock!',
     ] },
   ],
+  practice: {
+    concept: 'Around the rock',
+    intro: 'BROCK: I moved my badge to the other side of the rock. This time you start by the door. Walk around, and pick it up.',
+    hints: [
+      'Put a finger on the map and trace the path. Down first, then along, then up.',
+      'Down 2, left 3, up 2. One line for each step.',
+      'The last line is collectBadge(), as before.',
+    ],
+    start: { x: 7, y: 8 },
+    goal: { x: 4, y: 8 },
+    starter: '// Start by the door. Which way is the path?\nmoveDown()\n',
+    solution: ['moveDown()', 'moveDown()', 'moveLeft()', 'moveLeft()', 'moveLeft()', 'moveUp()', 'moveUp()', 'collectBadge()'].join('\n'),
+    victory: 'BROCK: There and back, and not one step out of place. Solid work. You wrote that one all by yourself.',
+    people: [
+      { who: 'brock', x: 8, y: 8, facing: 'left', says: ['I sat on that side of the rock for years. It deserves a badge too.', 'You know the path. Only the order of the steps is new.'] },
+    ],
+    sights: [{ x: 12, y: 11, name: 'the Kabuto', says: 'KABUTO: Kabu? It is scuttling the other way now.' }],
+  },
 };

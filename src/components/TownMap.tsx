@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Dialog } from '@mui/material';
 import Home from '@mui/icons-material/Home';
 import { PLACES } from '../levels';
+import { ROUTES } from '../routes';
 import { PIXEL_FONT, spriteUrl } from '../theme';
 
 interface TownMapProps {
@@ -10,11 +11,17 @@ interface TownMapProps {
   stars: string[];
   isUnlocked: (index: number) => boolean;
   onTravel: (index: number) => void;
+  /** The route the player is on, if any. */
+  currentRoute?: number;
+  /** Names of the routes done. */
+  travelled: string[];
+  isRouteOpen: (index: number) => boolean;
+  onTakeRoute: (index: number) => void;
   onClose: () => void;
 }
 
 /** Level select: the towns in order, joined by a route that opens up badge by badge. */
-const TownMap: React.FC<TownMapProps> = ({ current, earned, stars, isUnlocked, onTravel, onClose }) => (
+const TownMap: React.FC<TownMapProps> = ({ current, earned, stars, isUnlocked, onTravel, currentRoute, travelled, isRouteOpen, onTakeRoute, onClose }) => (
   <Dialog
     open
     onClose={onClose}
@@ -33,7 +40,7 @@ const TownMap: React.FC<TownMapProps> = ({ current, earned, stars, isUnlocked, o
       {PLACES.map((level, index) => {
         const open = isUnlocked(index);
         const done = earned.includes(level.badge.name);
-        const isCurrent = index === current;
+        const isCurrent = index === current && currentRoute === undefined;
         return (
           <Box
             key={level.name}
@@ -104,8 +111,34 @@ const TownMap: React.FC<TownMapProps> = ({ current, earned, stars, isUnlocked, o
         );
       })}
     </Box>
+    <Box component="h3" sx={{ mt: 3, mb: 1, fontSize: '0.75rem' }}>ROUTES</Box>
+    <Box component="nav" aria-label="Routes" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+      {ROUTES.map(({ name, title }, index) => {
+        const open = isRouteOpen(index);
+        const done = travelled.includes(name);
+        const isCurrent = index === currentRoute;
+        return (
+          <Button
+            key={name}
+            size="small"
+            variant="contained"
+            disabled={!open}
+            onClick={() => onTakeRoute(index)}
+            title={open ? title : 'Win the town before it to open this route'}
+            aria-current={isCurrent ? 'step' : undefined}
+            aria-label={`${name}${done ? ', done' : ''}`}
+            sx={{
+              color: '#483008', bgcolor: '#f8d878', border: `2px solid ${isCurrent ? '#20386c' : '#c89838'}`, boxShadow: isCurrent ? '0 0 0 2px #fff' : 'none',
+              '&:hover': { bgcolor: '#f8e8a8' }, '&.Mui-disabled': { color: '#204838', bgcolor: '#58a080', borderColor: '#408868' },
+            }}
+          >
+            {name}{done && ' ✓'}
+          </Button>
+        );
+      })}
+    </Box>
     <Box sx={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 2, mt: 2.5 }}>
-      <span>Win a town to open the road to the next. A star means a short program.</span>
+      <span>Win a town to open the road to the next. A star means a short program. Routes are optional, and have no map: there you write programs with text and numbers.</span>
       <Button variant="contained" onClick={onClose}>Close</Button>
     </Box>
   </Dialog>

@@ -1,7 +1,7 @@
 import { LevelConfig } from './types';
 
 export const level6: LevelConfig = {
-  name: 'Safari Zone',
+  name: 'Fuchsia City',
   concept: 'Write your own function',
   intro: 'KOGA only opens his gym to those who bring 3 Safari Balls, one from each pond. Teach the game to visit one pond, then use that three times.',
   hints: [
@@ -17,7 +17,8 @@ export const level6: LevelConfig = {
     idea: 'FUNCTION',
     teacher: 'KOGA',
     says: 'A new command that you teach once. It does nothing at all until you call it by its name.',
-    example: ['function hop() {', '  moveUp()', '  moveRight()', '}', 'hop()', 'hop()'].join('\n'),
+    caption: 'Teach it, use it twice:',
+    example: ['function hop() {', '  moveUp()', '}', 'hop()', 'hop()'].join('\n'),
   },
   starter: `function visitPond() {
   for (let i = 0; i < 4; i++) {
@@ -58,7 +59,7 @@ collectBadge()`,
   starLines: 23,
   commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'pickUp', 'collectBadge'],
   snippets: ['for', 'function'],
-  scenery: 'safari',
+  scenery: 'fuchsia',
   map: [
     '____________L______________',
     '_BBBBB______L_TTTTTTTTTTTT_',
@@ -100,4 +101,44 @@ collectBadge()`,
       'I packed sandwiches for one. Then that KANGASKHAN smelled them from right across the field.',
     ] },
   ],
+  practice: {
+    concept: 'Two in every pond',
+    intro: 'RANGER: Six more Safari Balls, one in each bottom corner! No code to copy this time. Teach a command of your own.',
+    hints: [
+      'Follow one pond with your finger, from the top right to the top left. Those steps are your function. Any name will do.',
+      'One pond: 4 down, pickUp(), 4 left, pickUp(), 4 up. Then call it once for each pond.',
+      'The walks between the ponds stay outside the function: 1 step, then 3, then 2. After the third pond you are on the badge.',
+    ],
+    start: { x: 20, y: 9 },
+    goal: { x: 2, y: 9 },
+    items: [19, 15, 12, 8, 6, 2].map(x => ({ x, y: 13 })),
+    starter: '// Teach one trip around a pond. You choose its name.\n\n// Then call it at every pond\nmoveLeft()\n',
+    solution: `function searchPond() {
+  for (let i = 0; i < 4; i++) {
+    moveDown()
+  }
+  pickUp()
+  for (let i = 0; i < 4; i++) {
+    moveLeft()
+  }
+  pickUp()
+  for (let i = 0; i < 4; i++) {
+    moveUp()
+  }
+}
+moveLeft()
+searchPond()
+moveLeft()
+moveLeft()
+moveLeft()
+searchPond()
+moveLeft()
+moveLeft()
+searchPond()
+collectBadge()`,
+    victory: 'RANGER: All six! And this time the technique was yours, name and all. KOGA taught you one. Nobody taught you that one.',
+    people: [
+      { who: 'koga', x: 21, y: 9, facing: 'left', says: ['Fwahahaha! Now invent a technique, and give it a name worth shouting.', 'A good technique ends where the next one can begin.'] },
+    ],
+  },
 };

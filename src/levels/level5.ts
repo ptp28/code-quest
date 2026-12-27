@@ -17,12 +17,13 @@ export const level5: LevelConfig = {
   goal: { x: 18, y: 22 },
   exits: [{ x: 18, y: 22 }, { x: 19, y: 22 }],
   badge: { name: 'Poké Flute', sprite: 'flute.png', isItem: true },
-  victory: 'MR. FUJI: You gave the tune a name, and it was there when you needed it. Page 5 is yours, and so is the flute. KOGA lives down the road.',
+  victory: 'MR. FUJI: You gave the tune a name, and it was there when you needed it. Page 5 is yours, and so is the flute. KOGA waits in FUCHSIA CITY.',
   page: {
     idea: 'VARIABLE',
     teacher: 'MR. FUJI',
     says: 'A name for something you want to keep. const makes the name. After that, write it without quotes to get the thing back.',
-    example: ['const tune = takeGift()', 'play(tune)'].join('\n'),
+    caption: 'Keep a word, then print it:',
+    example: ["const friend = 'CUBONE'", 'console.log(friend)'].join('\n'),
   },
   starter: `// Walk up to Mr. Fuji
 for (let i = 0; i < 5; i++) {
@@ -97,4 +98,54 @@ for (let i = 0; i < 3; i++) {
       'The spirits whisper... Stand right beside SNORLAX when you play. It is a very deep sleeper.',
     ] },
   ],
+  practice: {
+    concept: 'A name of your own',
+    intro: 'MR. FUJI: SNORLAX lay down again, on the west road. The walking is written. Take my tune, name it yourself, and play it.',
+    hints: [
+      'Two lines are missing, where the notes say so. The first takes the gift and gives it a name.',
+      'const song = takeGift() keeps the tune under the name song. Any name will do, such as wakeUp or lullaby.',
+      'Then play(song), with the very same name and no quotes.',
+    ],
+    start: { x: 18, y: 18 },
+    goal: { x: 5, y: 22 },
+    exits: [{ x: 5, y: 22 }, { x: 6, y: 22 }],
+    sleeper: { x: 5, y: 20 },
+    starter: `// To Mr. Fuji
+for (let i = 0; i < 3; i++) {
+  moveUp()
+}
+for (let i = 0; i < 13; i++) {
+  moveLeft()
+}
+// 1. Take the gift here, and give it a name
+// To Snorlax
+for (let i = 0; i < 4; i++) {
+  moveDown()
+}
+// 2. Play it here, by that name
+// Out of town
+for (let i = 0; i < 3; i++) {
+  moveDown()
+}
+`,
+    solution: `// To Mr. Fuji
+for (let i = 0; i < 3; i++) {
+  moveUp()
+}
+for (let i = 0; i < 13; i++) {
+  moveLeft()
+}
+const song = takeGift()
+// To Snorlax
+for (let i = 0; i < 4; i++) {
+  moveDown()
+}
+play(song)
+// Out of town
+for (let i = 0; i < 3; i++) {
+  moveDown()
+}
+`,
+    victory: 'MR. FUJI: You chose the name, and you remembered it. SNORLAX has gone home to its own bed at last.',
+  },
 };

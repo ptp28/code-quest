@@ -1,3 +1,4 @@
+import type { Input } from '../routes';
 import type { Sound } from '../sounds';
 import { Direction, Position } from '../types';
 
@@ -46,8 +47,28 @@ export interface RunResult {
 
 export interface RunRequest {
   levelIndex: number;
+  /** Play the town's practice round, not the town itself. */
+  isPractice: boolean;
   code: string;
   seeds: number[];
   /** Continue from here instead of the start tile (used by the one-step buttons). */
   from?: GameState;
+}
+
+export interface RouteRequest {
+  routeIndex: number;
+  code: string;
+  /** The player's own values for what the route gives. */
+  own?: Input;
+}
+
+export interface RouteResult {
+  won: boolean;
+  /** What to show in the window. */
+  lines: string[];
+  /** How it went with each input it is checked with. */
+  tries: { label: string; problem?: string; lines: string[] }[];
+  /** A mistake that stopped the program. */
+  error?: string;
+  errorLine?: number;
 }

@@ -1,4 +1,4 @@
-import { RunRequest, RunResult } from './types';
+import { RouteRequest, RouteResult, RunRequest, RunResult } from './types';
 
 const TIME_LIMIT_MS = 2000;
 
@@ -26,8 +26,7 @@ export function prepareRunner(): Promise<Worker> {
  * stopped without freezing the game. Every run gets a fresh worker: nothing an
  * earlier program left behind, or is still doing, can affect it.
  */
-export async function runProgram(request: RunRequest): Promise<RunResult> {
-  const failed = (error: string): RunResult => ({ frames: [], seed: request.seeds[0], won: false, error });
+async function runInWorker<T>(request: RunRequest | RouteRequest, failed: (error: string) => T): Promise<T> {
   let worker: Worker;
   try {
     const ready = prepareRunner();
@@ -38,14 +37,20 @@ export async function runProgram(request: RunRequest): Promise<RunResult> {
   }
   prepareRunner().catch(() => undefined);
   return new Promise(resolve => {
-    const finish = (result: RunResult) => {
+    const finish = (result: T) => {
       window.clearTimeout(timer);
       worker.terminate();
       resolve(result);
     };
     const timer = window.setTimeout(() => finish(failed('This program would never finish. Look for a loop that never ends.')), TIME_LIMIT_MS);
-    worker.onmessage = ({ data }: MessageEvent<RunResult>) => finish(data);
+    worker.onmessage = ({ data }: MessageEvent<T>) => finish(data);
     worker.onerror = event => finish(failed(event.message || 'Your program stopped unexpectedly.'));
     worker.postMessage(request);
   });
 }
+
+export const runProgram = (request: RunRequest): Promise<RunResult> =>
+  runInWorker(request, error => ({ frames: [], seed: request.seeds[0], won: false, error }));
+
+export const runOnRoute = (request: RouteRequest): Promise<RouteResult> =>
+  runInWorker(request, error => ({ won: false, lines: [], tries: [], error }));

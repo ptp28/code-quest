@@ -1,4 +1,4 @@
-# Codedex Quest
+# Code Quest
 
 **Play it: https://ptp28.github.io/codedex-quest/**
 
@@ -8,7 +8,7 @@ A just-for-fun mini game in the style of Pokémon FireRed. Professor Oak has mad
 
 ## How to play
 
-Choose to play as the boy (Red) or the girl (Leaf). You begin in Pallet Town, which you can explore as you like: every program carries on from where you stand, and people talk when you walk into them. There is a secret in each corner. When you are ready, call `startGame()`, and Oak gives you the Codedex and opens the road to Pewter City.
+Choose to play as the boy (Red) or the girl (Leaf); that choice holds until you start a new game. You begin in Pallet Town, which you can explore as you like: every program carries on from where you stand, and people talk when you walk into them. There is a secret in each corner. When you are ready, call `startGame()`, and Oak gives you the Codedex and opens the road to Pewter City.
 
 In every other town, write a program that walks from the start tile to the badge and calls `collectBadge()`. In Lavender Town, wake Snorlax and leave by the road south. There, every run begins at the start tile.
 
@@ -21,12 +21,13 @@ In every other town, write a program that walks from the start tile to the badge
 | `takeGift()` | Take Mr. Fuji's flute, and get today's tune as the answer | 5 |
 | `play(tune)` | Play a tune to Snorlax | 5 |
 | `pickUp()` | Pick up the item you're standing on | 6 |
+| `move('right')` | Walk one tile in the direction you give: `'up'`, `'down'`, `'left'` or `'right'` | 7 |
 | `canMove('right')` | `true` if the next tile that way is clear | 7 |
 | `readNumber()` | The number on the quiz machine you're standing at | 8 |
 
 Any JavaScript works: loops, functions, variables, `console.log()`. **Ctrl/Cmd + Enter** runs the program. The line being played is highlighted. A run stops at its first mistake, and the game says which line it was and marks the tile on the map. The one-step buttons are for looking around and can't win a level. Click people, Pokémon, signs and buildings to hear what they have to say, or press **Hint**. **Grid** draws lines around the tiles, for counting steps.
 
-The bar at the top opens the town map, the Codedex and the trainer card with your badges. It also switches between boy and girl, and turns the music and the sound effects on and off. The sound effects are FireRed's own; the music is the walking theme from Pokémon GO.
+The bar at the top opens the town map, the Codedex and the trainer card with your badges. The gear opens the settings: music, sounds, animation speed and debug mode. **New game** starts over: after asking, it erases your progress and your programs, but keeps your sound settings. The sound effects are FireRed's own; the music is the walking theme from Pokémon GO.
 
 ## Levels
 
@@ -38,18 +39,22 @@ The bar at the top opens the town map, the Codedex and the trainer card with you
 | 3: Vermilion Harbor | `for` loops |
 | 4: Celadon City | Looping a pattern of steps |
 | 5: Lavender Town | Keeping an answer in a variable |
-| 6: Safari Zone | Writing your own function |
+| 6: Fuchsia City | Writing your own function |
 | 7: Saffron City | `while` and `canMove()` |
 | 8: Cinnabar Island | `if` / `else` |
 | 9: Viridian Gym | Everything together |
 
 Each badge (or the flute) opens the next town on the Town Map. Finishing within a level's line limit also earns a star. Levels 5 and 7 to 9 change on every run, and a program only wins if it works on several variations, so lucky guesses don't count.
 
-The **Codedex** button at the top opens the notebook. Each page keeps the idea of a town you have finished, with a short example. Filling all nine pages opens the Hall of Fame. Badges, stars, your code and your character are saved in your browser.
+Between the towns lie ten **routes**, from Route 1 to Victory Road. There is no map there: you write small real programs with text, numbers, lists and functions, such as a sign, a bill or a battle. Each has two hints, and then a solution if you want one. They are optional, and the town map lists them all.
+
+Every town you have won also offers a **Practice** round: one optional extra task on the same map, with a new start and goal. There is no star and no line limit. The program you win it with is kept on that town's Codedex page.
+
+The **Codedex** button at the top opens the notebook. Each page keeps the idea of a town, with a short example that you also see when you arrive. The teacher signs the page when you win. Filling all nine pages opens the Hall of Fame. Badges, stars, your code and your character are saved in your browser.
 
 ## Debug mode
 
-Add `#debug` to the URL, or use the bug button in the top bar. It opens every level, shows the grid and puts a working solution in the editor. Your own code comes back when you turn it off. Debug wins earn badges but not stars.
+Add `#debug` to the URL, or turn it on in the settings, under the gear in the top bar. It opens every level, shows the grid and puts a working solution in the editor. Your own code comes back when you turn it off. Debug wins earn badges but not stars.
 
 ## Setup
 

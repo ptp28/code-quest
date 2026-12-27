@@ -42,9 +42,9 @@ const HallOfFame: React.FC<HallOfFameProps> = ({ player, stars, onClose }) => {
         <>
           <Box sx={{ fontSize: '1.2rem', color: '#f8d030' }}>HALL OF FAME</Box>
           <Box sx={{ my: 1 }}>
-            <img src={spriteUrl(`portrait-${player}.png`)} alt="" width={96} height={144} style={{ imageRendering: 'pixelated' }} />
+            <img src={spriteUrl(`portrait-${player}.png`)} alt="" width={64} height={96} style={{ imageRendering: 'pixelated' }} />
           </Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 1, maxWidth: 440, mx: 'auto', mb: 2 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 1, maxWidth: 440, mx: 'auto', mb: 1 }}>
             {GYMS.map(({ badge }) => (
               <img key={badge.name} src={spriteUrl(`badges/${badge.sprite}`)} alt={badge.name} style={{ width: '100%', maxWidth: 44 }} />
             ))}
@@ -52,14 +52,15 @@ const HallOfFame: React.FC<HallOfFameProps> = ({ player, stars, onClose }) => {
           <div>
             {name}, congratulations! Eight badges, nine pages. You are the CODE CHAMPION!
           </div>
-          <Box sx={{ my: 2 }}>
+          <Box sx={{ my: 1 }}>
             That evening you play MR. FUJI's flute. Far away, SNORLAX opens one eye. And in CERULEAN, SLOWBRO begins to dive.
-            On the stone in VIRIDIAN, there is one more name: {name}.
+            SILPH CO. has its pad back, and BLAINE his fourth machine. On the stone in VIRIDIAN, there is one more name: {name}.
           </Box>
           <Box sx={{ color: '#f8d030' }}>
             {stars === LEVELS.length ? 'You have every star, too. A perfect journey!' : `Stars: ${stars} of ${LEVELS.length}. The towns still have some to give.`}
           </Box>
-          <Button variant="contained" onClick={onClose} sx={{ mt: 2 }}>Continue</Button>
+          <Box sx={{ mt: 1 }}>VICTORY ROAD is open now. No badge waits there, only a good fight.</Box>
+          <Button variant="contained" onClick={onClose} sx={{ mt: 1 }}>Continue</Button>
         </>
       )}
     </Dialog>

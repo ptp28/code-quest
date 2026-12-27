@@ -17,7 +17,8 @@ export const level3: LevelConfig = {
     idea: 'FOR LOOP',
     teacher: 'LT. SURGE',
     says: 'Repeats everything between { and }. The number after < is how many times. The i only keeps count.',
-    example: ['for (let i = 0; i < 5; i++) {', '  moveDown()', '}'].join('\n'),
+    caption: 'Up, two times:',
+    example: ['for (let i = 0; i < 2; i++) {', '  moveUp()', '}'].join('\n'),
   },
   starter: '// This repeats moveDown() 3 times.\n// Change only the 3. Leave the rest.\nfor (let i = 0; i < 3; i++) {\n  moveDown()\n}\n',
   solution: `for (let i = 0; i < 5; i++) {
@@ -75,4 +76,42 @@ collectBadge()`,
       'There will be a building here one day. I have been saying that since 1996.',
     ] },
   ],
+  practice: {
+    concept: 'The night watch',
+    intro: 'SAILOR: My night watch runs from lighthouse to lighthouse. But my loops march me off the road! Can you mend them?',
+    hints: [
+      'Run it, and watch where he leaves the road. Which loop took him there, and how many steps too far?',
+      'Mended one? Run it again. Everything between { and } is repeated. Does all of it belong in there?',
+      'Up 5, right 17, down 5. Then, after the last }, collectBadge().',
+    ],
+    start: { x: 4, y: 16 },
+    goal: { x: 21, y: 16 },
+    starter: `// The SAILOR's orders. Run them first, and watch.
+for (let i = 0; i < 6; i++) {
+  moveUp()
+}
+for (let i = 0; i < 17; i++) {
+  moveRight()
+}
+for (let i = 0; i < 5; i++) {
+  moveDown()
+  collectBadge()
+}
+`,
+    solution: `for (let i = 0; i < 5; i++) {
+  moveUp()
+}
+for (let i = 0; i < 17; i++) {
+  moveRight()
+}
+for (let i = 0; i < 5; i++) {
+  moveDown()
+}
+collectBadge()`,
+    victory: 'SAILOR: Both lamps lit, and my socks are dry! I will march to your loops every night.',
+    people: [
+      { who: 'surge', x: 22, y: 7, facing: 'left', says: ['I lent the SAILOR my badge. It shines nicely at the end of the pier.', 'A loop does what you wrote, kid, not what you meant. So read it like an order!'] },
+      { who: 'sailor', x: 10, y: 12, facing: 'up', says: ['The first lamp is where you stand. The other one is across the harbor.', 'I only fell in twice this week. That is my best yet.'] },
+    ],
+  },
 };

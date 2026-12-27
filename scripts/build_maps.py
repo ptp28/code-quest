@@ -209,8 +209,8 @@ def lavender():
     return cv
 
 
-def safari():
-    """Safari Zone: three ponds below the warden's terrace, and Koga's gym at the end of the walk."""
+def fuchsia():
+    """Fuchsia City: three ponds below the warden's terrace, and Koga's gym at the end of the walk."""
     top, cliff, side = 9, 6, 12
     cv = lawn(27, 16)
     turf = {(115, 205, 164), (65, 180, 139), (139, 222, 189), (164, 230, 197)}
@@ -349,7 +349,7 @@ def viridian():
     return cv
 
 
-TOWNS = (pallet, pewter, cerulean, vermilion, celadon, lavender, safari, saffron, cinnabar, viridian)
+TOWNS = (pallet, pewter, cerulean, vermilion, celadon, lavender, fuchsia, saffron, cinnabar, viridian)
 
 
 def build(name):

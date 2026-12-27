@@ -64,10 +64,16 @@ const MAP = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
 ];
 
+/** Three streets of different lengths, in any order. */
+const newLayout = (random: () => number) => {
+  const left = [...LENGTHS];
+  return layout(STREETS.map(() => left.splice(Math.floor(random() * left.length), 1)[0]));
+};
+
 export const level7: LevelConfig = {
   name: 'Saffron City',
   concept: 'Repeat while something is true',
-  intro: "SAFFRON's streets change length on every run, so counting steps won't work. Walk while canMove('right'), then take the teleport pad with portal().",
+  intro: "SAFFRON's streets change length on every run, so counting won't work. Walk each one to its end, then take the pad with portal().",
   hints: [
     "while (canMove('right')) { moveRight() } walks until something is in the way.",
     'Every street ends at a teleport pad. portal() takes you to the next one.',
@@ -81,7 +87,8 @@ export const level7: LevelConfig = {
     idea: 'WHILE LOOP',
     teacher: 'SABRINA',
     says: 'Asks a question before every round. As long as the answer is yes, it goes on. For when nobody knows how many.',
-    example: ["while (canMove('right')) {", '  moveRight()', '}'].join('\n'),
+    caption: 'Up, until something is in the way:',
+    example: ["while (canMove('up')) {", '  moveUp()', '}'].join('\n'),
   },
   starter: "// Walks as long as the way is clear\nwhile (canMove('right')) {\n  moveRight()\n}\n",
   solution: `for (let i = 0; i < 3; i++) {
@@ -92,7 +99,7 @@ export const level7: LevelConfig = {
 }
 collectBadge()`,
   starLines: 7,
-  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'canMove', 'portal', 'collectBadge'],
+  commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'canMove', 'portal', 'collectBadge'],
   snippets: ['for', 'while'],
   scenery: 'saffron',
   portalStyle: 'pad',
@@ -115,12 +122,38 @@ collectBadge()`,
     ] },
     { who: 'officer', x: 23, y: 18, facing: 'down', says: [
       'Men with a red R carried off one of our teleport pads last night. I was guarding the other door.',
+      "move('right') is the same step as moveRight(). But now the direction is a word, just like in canMove('right').",
       'If the way is clear, move along. If it is not, take the pad. I say it all day long.',
     ] },
   ],
   ...layout([9, 12, 5]),
-  vary: random => {
-    const left = [...LENGTHS];
-    return layout(STREETS.map(() => left.splice(Math.floor(random() * left.length), 1)[0]));
+  vary: newLayout,
+  practice: {
+    concept: 'Lost in the last street',
+    intro: 'GIRL: The houses moved, and now you are lost! Every pad works both ways. Find the badge, where the first street begins.',
+    hints: [
+      "You don't know how far along the street you are. But you can ask: canMove('left').",
+      'At the left end of the last street is the pad you once came out of. portal() there takes you one street back.',
+      'There are 3 streets to walk, but only 2 pads between them. What comes after the last walk?',
+    ],
+    start: { x: LEFT + 2, y: STREETS[2] },
+    goal: { x: LEFT, y: STREETS[0] },
+    vary: random => {
+      const town = newLayout(random);
+      const length = town.map[STREETS[2]].split('.').length - 1;
+      return { ...town, start: { x: LEFT + 1 + Math.floor(random() * (length - 2)), y: STREETS[2] } };
+    },
+    starter: '// The streets change, and so does the place where you begin\n',
+    solution: `for (let i = 0; i < 2; i++) {
+  while (canMove('left')) {
+    moveLeft()
+  }
+  portal()
+}
+while (canMove('left')) {
+  moveLeft()
+}
+collectBadge()`,
+    victory: 'GIRL: You made it! Three walks, two pads, and not one step counted. They will have moved again by the time you turn around.',
   },
 };

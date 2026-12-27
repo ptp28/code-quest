@@ -17,7 +17,8 @@ export const level4: LevelConfig = {
     idea: 'PATTERN',
     teacher: 'ERIKA',
     says: 'Several steps that come round again together. Find where it starts over, and put one round inside a loop.',
-    example: ['for (let i = 0; i < 3; i++) {', '  moveRight()', '  moveUp()', '}'].join('\n'),
+    caption: 'Left and right, three times:',
+    example: ['for (let i = 0; i < 3; i++) {', '  moveLeft()', '  moveRight()', '}'].join('\n'),
   },
   starter: '// Find the pattern, then repeat it\nfor (let i = 0; i < 1; i++) {\n  moveRight()\n}\n',
   solution: `for (let i = 0; i < 4; i++) {
@@ -81,4 +82,36 @@ collectBadge()`,
       'Writing the same line a few times inside a loop is quite all right. You can always tidy it up another day.',
     ] },
   ],
+  practice: {
+    concept: 'One under every flower',
+    intro: 'GARDENER: I dropped a ball under each red flower. Start up here, get all 4 with pickUp(), then the badge at the bottom.',
+    hints: [
+      'Walk one flower with your finger. What do you do from this corner to the next one, in order?',
+      'Down 2, left 1, pick up. How many more steps left until the street turns down again?',
+      'pickUp() belongs inside the loop, between the first step left and the other three.',
+    ],
+    start: { x: 22, y: 9 },
+    goal: { x: 6, y: 17 },
+    items: [{ x: 21, y: 11 }, { x: 17, y: 13 }, { x: 13, y: 15 }, { x: 9, y: 17 }],
+    itemName: 'Poké Ball',
+    commands: ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'pickUp', 'collectBadge'],
+    starter: '// Find the new pattern, then repeat it\nfor (let i = 0; i < 1; i++) {\n  moveDown()\n}\n',
+    solution: `for (let i = 0; i < 4; i++) {
+  moveDown()
+  moveDown()
+  moveLeft()
+  pickUp()
+  moveLeft()
+  moveLeft()
+  moveLeft()
+}
+collectBadge()`,
+    victory: 'GARDENER: All 4! And I only had to explain one flower. ERIKA is asleep, so I will thank you for both of us. Quietly.',
+    people: [
+      { who: 'gardener', x: 20, y: 10, facing: 'right', says: [
+        'There is a hole in my basket. It lets one ball go at every flower. Very regular, for a hole.',
+        'pickUp() takes the ball you stand on. It is one more step of the pattern, like any other.',
+      ] },
+    ],
+  },
 };
