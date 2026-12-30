@@ -103,14 +103,13 @@ code { font-family: var(--code); font-size: .94em; }
 .title .badge { position: absolute; left: calc(49 * var(--t)); top: calc(7 * var(--t)); width: var(--t); height: var(--t); image-rendering: auto; }
 /* A tile of plain grass, where a Pokémon in the picture would show through the letters */
 .grass { width: var(--t); height: var(--t); top: calc(var(--y) * var(--t)); background: url(sprites/maps/vermilion.png) calc(var(--t) * -13) calc(var(--t) * -5) / calc(var(--p) * 448) auto; }
-.name { position: absolute; z-index: 1; left: 50%; top: calc(var(--t) * .32); transform: translateX(calc(-50% + (11 - var(--shift)) * var(--t))); font-size: calc(var(--t) * 2); line-height: 1.06; color: #fff; text-align: center;
-  --o: calc(var(--p) * 1.5);
-  text-shadow: var(--o) 0 0 var(--deep), calc(var(--o) * -1) 0 0 var(--deep), 0 calc(var(--o) * -1) 0 var(--deep),
-    calc(var(--o) * -1) calc(var(--o) * -1) 0 var(--deep), var(--o) calc(var(--o) * -1) 0 var(--deep),
-    0 calc(var(--o) * 2) 0 var(--red), var(--o) calc(var(--o) * 2) 0 var(--red), calc(var(--o) * -1) calc(var(--o) * 2) 0 var(--red),
-    0 var(--o) 0 var(--red), var(--o) var(--o) 0 var(--red), calc(var(--o) * -1) var(--o) 0 var(--red),
-    0 calc(var(--o) * 3) 0 var(--deep), calc(var(--o) * 2) calc(var(--o) * 3) 0 var(--deep), calc(var(--o) * -2) calc(var(--o) * 3) 0 var(--deep),
-    calc(var(--o) * 2) 0 0 var(--deep), calc(var(--o) * -2) 0 0 var(--deep), calc(var(--o) * 2) calc(var(--o) * 1.5) 0 var(--deep), calc(var(--o) * -2) calc(var(--o) * 1.5) 0 var(--deep); }
+/* Each line draws around all that came before it: a black line with a shadow, a yellow border, and a black line with a longer shadow.
+   One pixel of the letters is an eighth of their size, so keep that a whole number */
+.name { position: absolute; z-index: 1; left: 50%; top: calc(var(--t) * .2); transform: translateX(calc(-50% + (11 - var(--shift)) * var(--t))); font-size: 56px; line-height: 1.2; color: #fff; text-align: center;
+  filter: drop-shadow(var(--p) 0 0 #000) drop-shadow(calc(var(--p) * -1) 0 0 #000) drop-shadow(0 var(--p) 0 #000) drop-shadow(0 calc(var(--p) * -1) 0 #000) drop-shadow(var(--p) var(--p) 0 #000)
+    drop-shadow(calc(var(--p) * 2) 0 0 var(--gold)) drop-shadow(calc(var(--p) * -2) 0 0 var(--gold)) drop-shadow(0 calc(var(--p) * 2) 0 var(--gold)) drop-shadow(0 calc(var(--p) * -2) 0 var(--gold))
+    drop-shadow(var(--p) 0 0 #000) drop-shadow(calc(var(--p) * -1) 0 0 #000) drop-shadow(0 var(--p) 0 #000) drop-shadow(0 calc(var(--p) * -1) 0 #000) drop-shadow(calc(var(--p) * 2) calc(var(--p) * 2) 0 #000) drop-shadow(calc(var(--p) * 2) calc(var(--p) * 2) 0 #000); }
+@media (min-width: 760px) { .name { font-size: 80px; } }
 .name span { display: block; }
 .title .front, .dark .front { position: absolute; z-index: 2; inset: auto 0 20px; display: flex; gap: 12px; align-items: flex-end; }
 /* The empty part of it lies over the picture, where people are to be clicked */

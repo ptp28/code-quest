@@ -161,6 +161,8 @@ const CommandInput: React.FC<CommandInputProps> = ({
           border: '3px solid #485070',
           borderRadius: '8px',
           font: `var(--code-size)/${LINE_HEIGHT}px Menlo, Consolas, monospace`,
+          // The page spaces its letters a little and a text box does not, which put the cursor beside the coloured text
+          letterSpacing: 0,
           // An iPhone zooms in on smaller text as soon as one taps it
           '@supports (-webkit-touch-callout: none)': { fontSize: 'max(16px, var(--code-size))' },
           '&:focus-within': { borderColor: '#f8d030' },
