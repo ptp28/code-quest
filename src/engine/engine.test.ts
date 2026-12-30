@@ -5,9 +5,10 @@ import { Place, REGIONS } from '../regions';
 import { hoenn } from '../regions/hoenn';
 import { kanto } from '../regions/kanto';
 import { FILES, MUSIC } from '../sounds';
-import { COMMANDS, countLines, definedFunctions, findSlip } from './code';
-import { buildLevel, charAt, key, mapSize, occupiedCells, same, sleeperCells, talkersIn, WALKABLE } from './map';
-import { simulate, simulateAll, startState } from './simulate';
+import { definedFunctions, findSlip } from './code';
+import { COMMANDS, countLines } from './commands';
+import { buildLevel, charAt, key, mapSize, occupiedCells, same, sleeperCells, startState, talkersIn, WALKABLE } from './map';
+import { simulate, simulateAll } from './simulate';
 
 const { levels: LEVELS, rounds: ROUNDS } = kanto;
 const round = (name: string) => hoenn.rounds.find(one => one.name === name)!;
@@ -489,7 +490,7 @@ test('move() takes a direction from anywhere, and gives way to a name of the pla
 });
 
 test('move() earns no star that was out of reach before', () => {
-  const trip = (go: string, up: string, down: string, right: string) => `function go(way, n) {
+  const trip = (go: string, right: string) => `function go(way, n) {
   for (let i = 0; i < n; i++) ${go}
 }
 function trip(there, back, n) {
@@ -500,9 +501,9 @@ function trip(there, back, n) {
 `;
   const quiz = (n: number, up: string, down: string) => `if (readNumber() > 50) trip(${up}, ${down}, ${n})\nelse trip(${down}, ${up}, ${n})\n`;
   const lengths = [["move(way)", "'up'", "'down'", "'right'"], ['way()', 'moveUp', 'moveDown', 'moveRight']].map(([go, up, down, right]) => {
-    const cinnabar = `${trip(go, up, down, right)}for (let q = 0; q < 3; q++) {\n${quiz(5, up, down)}}\ncollectBadge()`;
+    const cinnabar = `${trip(go, right)}for (let q = 0; q < 3; q++) {\n${quiz(5, up, down)}}\ncollectBadge()`;
     expect(simulateAll(LEVELS[7], SEEDS, cinnabar)).toMatchObject({ won: true });
-    const viridian = `${trip(go, up, down, right)}while (canMove('right')) moveRight()\nportal()\ngo(${right}, 2)\n${quiz(4, up, down)}go(${right}, 2)\npickUp()\ngo(${right}, 2)\ngo(${up}, 5)\ncollectBadge()`;
+    const viridian = `${trip(go, right)}while (canMove('right')) moveRight()\nportal()\ngo(${right}, 2)\n${quiz(4, up, down)}go(${right}, 2)\npickUp()\ngo(${right}, 2)\ngo(${up}, 5)\ncollectBadge()`;
     expect(simulateAll(LEVELS[8], SEEDS, viridian)).toMatchObject({ won: true });
     return [countLines(cinnabar), countLines(viridian)];
   });

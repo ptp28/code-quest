@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { existsSync, readFileSync } from 'fs';
-import { COMMANDS } from './engine/code';
+import { COMMANDS } from './engine/commands';
 import { REGIONS } from './regions';
 import { PEOPLE } from './sprites/atlas';
 
@@ -65,4 +65,9 @@ test('the pages cut the right people out of people.png', () => {
     const name = person.getAttribute('aria-label')!;
     expect([name, person.getAttribute('style')]).toEqual([name, expect.stringContaining(`--i:${PEOPLE[names[name]]};`)]);
   });
+});
+
+test('nothing is loaded from another site, so that all of it works offline', () => {
+  ['index.html', 'landing.html', 'manual.html', 'towns.html', 'about.html', '404.html'].forEach(name =>
+    expect(open(name)).not.toMatch(/<(link rel="(stylesheet|preconnect)"|script|img)[^>]*https?:/));
 });

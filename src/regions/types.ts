@@ -1,5 +1,5 @@
 import { PEOPLE, SpriteName } from '../sprites/atlas';
-import { Command } from '../engine/code';
+import { Command } from '../engine/commands';
 import type { Sound } from '../sounds';
 import { Direction, Player, Position } from '../types';
 

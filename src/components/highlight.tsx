@@ -1,5 +1,5 @@
 import React from 'react';
-import { isCommand } from '../engine/code';
+import { isCommand } from '../engine/commands';
 
 const COLOURS = { comment: '#8ca0b8', string: '#f8c890', number: '#f8a0a0', keyword: '#d8a8f8', command: '#80e0a8' };
 const PIECES = /(\/\/.*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^'\\\n]|\\.)*'?|"(?:[^"\\\n]|\\.)*"?|`(?:[^`\\]|\\.)*`?)|\b(\d+)\b|([A-Za-z_$][\w$]*)/g;

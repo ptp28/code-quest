@@ -14,6 +14,7 @@ public/
 ├── manual.html towns.html about.html 404.html site.css share.png  # The rest of the site, and its picture for shared links
 ├── service-worker.js      # Answers from the saved copy when there is no connection
 ├── manifest.webmanifest   # Name, colours and icons of the installed app
+├── fonts/                 # The two fonts with their licences, used by the game and the pages
 └── icons/ sounds/ sprites/  # Made by the scripts, except the badges and victory.gif
 scripts/                   # Not in git either
 ├── kit.py                 # Shared tools: cut, lift, put, road, water, forest...
@@ -37,7 +38,8 @@ src/
 ├── storage.test.ts        # Progress survives when a place gets a new name
 ├── engine/                # No React in here
 │   ├── simulate.ts        # The game rules: runs a program and records frames
-│   ├── code.ts            # Reads programs before they run: slips, command names, line counts
+│   ├── commands.ts        # The names of the commands, and the line count for the star
+│   ├── code.ts            # Reads programs before they run, to explain slips; brings the parser
 │   ├── map.ts             # Map lookups, distances, blocked cells, seeded variations
 │   ├── runRoute.ts        # Runs a route's program and checks it with several inputs
 │   ├── worker.ts          # Runs simulate() or runRoute() off the page's thread
@@ -91,7 +93,7 @@ A level with `vary` gets a new layout from a seed. A run is tried on several see
 A route's program that fails is played again by `findOddLoop()`, as `watchLoops()` does in the towns. Advice for habits from Python and spreadsheets is in `code.ts` when the code can't be read, and in `explain()` when it can.
 
 ### Where player code runs
-In a Web Worker that is used for one run only, through `new Function` with only the game commands and a recording `console` passed in. There is a limit on steps, and the worker is stopped if it takes too long. Line numbers come from the error stack, so they are missing in browsers that don't include them.
+In a Web Worker that is used for one run only, through `new Function` with only the game commands and a recording `console` passed in. There is a limit on steps, and the worker is stopped if it takes too long. Line numbers come from the error stack, so they are missing in browsers that don't include them. The parser is only needed there: nothing the page itself loads may import `code.ts` or `simulate.ts`, or players download it twice.
 
 ### Maps
 Each level has two halves that must agree. `scenery` is a picture painted by `scripts/build_maps.py`, with everything that never changes. `map` has one string per row and says where one can walk; the legend is in `regions/types.ts`. The game draws the rest on top: people, badges, items, pads, arrows, and `buildings`, which are only for houses that move between runs. `sights` give painted things a name and something to say. After changing either half, play the level and look: the tests only check that the picture is the right size.
@@ -179,7 +181,7 @@ It gets a folder of its own, as Hoenn has, and is listed in `regions/index.ts`. 
 
 ## Adding a command
 
-Add the name to `COMMANDS` in `engine/code.ts` and the behaviour to `api` in `engine/simulate.ts`, then list it in the `commands` of the levels that offer it. If it takes or gives a value, see `ANSWERS` in `code.ts`. Its editor buttons are in `BUTTONS` in `CommandInput.tsx`; TypeScript complains until it has a row there.
+Add the name to `COMMANDS` in `engine/commands.ts` and the behaviour to `api` in `engine/simulate.ts`, then list it in the `commands` of the levels that offer it. If it takes or gives a value, see `ANSWERS` in `code.ts`. Its editor buttons are in `BUTTONS` in `CommandInput.tsx`; TypeScript complains until it has a row there.
 
 A player's program runs in a block of its own, so it may use a command's name for something else; Viridian's solution has a parameter called `move`. `move('up')` is the same step as `moveUp()`, offered from Saffron on, where directions in quotes are taught.
 

@@ -1,7 +1,7 @@
 import { Player } from './types';
 
 /** What the game remembers in this browser between visits. */
-export interface Saved {
+interface Saved {
   /** Names of the badges earned so far. */
   badges: string[];
   /** Names of the levels finished within their star limit. */

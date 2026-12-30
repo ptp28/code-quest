@@ -1,7 +1,7 @@
 This licence covers only the code and the texts written for Poké Code. It does
 not cover the sprites, maps, badges, music and sounds in docs/ and public/
-(sprites, sounds, icons and share.png), or anything made from them.
-Those belong to their owners; see CREDITS.md. Pokémon names and characters
+(sprites, sounds, icons and share.png), or anything made from them, nor the
+fonts in public/fonts/. Those belong to their owners; see CREDITS.md. Pokémon names and characters
 belong to Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon Company.
 
 MIT License

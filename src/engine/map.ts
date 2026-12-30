@@ -39,7 +39,7 @@ export const sleeperCells = ({ sleeper: s }: Place): Position[] =>
 export const WALKABLE = '.=<>^vG';
 
 /** Small seeded random generator, so a variation can be replayed exactly. */
-export function randomFrom(seed: number): () => number {
+function randomFrom(seed: number): () => number {
   let a = seed;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -94,3 +94,18 @@ export const directionTo = (from: Position, to: Position): Direction => {
   const [dx, dy] = [to.x - from.x, to.y - from.y];
   return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
 };
+
+/** How long a step is shown, at normal speed. */
+export const STEP_MS = 300;
+
+/** How things stand when the player has just arrived. */
+export const startState = (level: Place): GameState => ({
+  position: level.start,
+  facing: 'down',
+  items: [],
+  cracked: [],
+  gateOpen: false,
+  hasGift: false,
+  isAwake: false,
+  won: false,
+});

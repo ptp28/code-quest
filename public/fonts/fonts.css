@@ -1,0 +1,4 @@
+/* The letters of the game and its pages. Their licences are in the .txt files beside them */
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url(atkinson-hyperlegible.woff2) format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url(atkinson-hyperlegible-bold.woff2) format('woff2'); }
+@font-face { font-family: 'Press Start 2P'; font-weight: 400; font-display: swap; src: url(press-start-2p.woff2) format('woff2'); }

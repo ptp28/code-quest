@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import Stop from '@mui/icons-material/Stop';
-import { Command } from '../engine/code';
+import { Command } from '../engine/commands';
 import { Snippet } from '../regions';
 import { highlight } from './highlight';
 

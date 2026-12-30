@@ -1,18 +1,12 @@
 import { parse, tokenizer } from 'acorn';
+import { isCommand } from './commands';
 
 // Reads the player's program before it runs, to explain slips in plain words.
 
-export const COMMANDS = [
-  'moveUp', 'moveDown', 'moveLeft', 'moveRight', 'move', 'portal', 'pickUp', 'canMove', 'readNumber', 'read', 'takeGift', 'play', 'collectBadge', 'startGame',
-] as const;
-export type Command = typeof COMMANDS[number];
-
-export interface Slip {
+interface Slip {
   message: string;
   line?: number;
 }
-
-export const isCommand = (name: string): boolean => (COMMANDS as readonly string[]).includes(name);
 
 const plain = (name: string) => name.replace(/_/g, '').toLowerCase();
 
@@ -305,14 +299,3 @@ export function findSlip(code: string): Slip | undefined {
   });
   return slip;
 }
-
-/** Lines that count towards the star: one per statement, ignoring blanks and comments. */
-export const countLines = (code: string): number =>
-  code
-    .replace(/(['"`]).*?\1/g, "''")
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '')
-    // The ; marks of a for line don't end a statement. It may have brackets of its own inside, as in i < read()
-    .replace(/\bfor\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, 'for')
-    .split(/[\n;]/)
-    .filter(line => line.trim()).length;

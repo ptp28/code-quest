@@ -1,7 +1,8 @@
 import { Place, Written } from '../regions/types';
 import { Direction, Position } from '../types';
-import { Command, COMMANDS, KEYWORDS, METHODS, definedFunctions, definedNames, findSlip, isCommand, oneLetterOff, sameLetters, watchLoops } from './code';
-import { buildLevel, charAt, covers, distance, isClosed, key, occupiedCells, same, sleeperCells, talkersIn, WALKABLE } from './map';
+import { KEYWORDS, METHODS, definedFunctions, definedNames, findSlip, oneLetterOff, sameLetters, watchLoops } from './code';
+import { Command, COMMANDS, isCommand } from './commands';
+import { buildLevel, charAt, covers, distance, isClosed, key, occupiedCells, same, sleeperCells, startState, STEP_MS, talkersIn, WALKABLE } from './map';
 import { Frame, GameState, RunResult } from './types';
 
 const MAX_ACTIONS = 600;
@@ -9,8 +10,6 @@ const MAX_CHECKS = 20000;
 const MAX_PRINTS = 200;
 /** How much of a never-ending program to show before saying so. */
 const ENDLESS_PREVIEW = 20;
-/** How long a step is shown, at normal speed. */
-export const STEP_MS = 300;
 const SLIDE_MS = 110;
 const STEP: Record<Direction, Position> = {
   up: { x: 0, y: -1 },
@@ -28,17 +27,6 @@ const NAMES: Record<string, string> = {
 class RunOver {
   constructor(readonly error?: string, readonly at?: Position) {}
 }
-
-export const startState = (level: Place): GameState => ({
-  position: level.start,
-  facing: 'down',
-  items: [],
-  cracked: [],
-  gateOpen: false,
-  hasGift: false,
-  isAwake: false,
-  won: false,
-});
 
 /** Lines `new Function` and "use strict" put in front of the player's code. */
 const HEADER_LINES = 3;
@@ -128,7 +116,7 @@ export function printable(value: unknown): string {
 const LIST_PREVIEW = 6;
 
 /** What a note says, in the message box. */
-export function describe(note: Written): string {
+function describe(note: Written): string {
   if (Array.isArray(note)) {
     const more = note.length > LIST_PREVIEW ? `... ${note.length} in all` : '';
     return `a list: ${[...note.slice(0, LIST_PREVIEW).map(one => (typeof one === 'object' ? `{ ${describe(one)} }` : one)), more].filter(part => part !== '').join(', ')}`;

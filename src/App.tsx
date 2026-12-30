@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Container, CssBaseline, Paper, ThemeProvider, Typography } from '@mui/material';
 
 import AppHeader from './components/AppHeader';
@@ -14,10 +14,9 @@ import RouteScreen from './components/RouteScreen';
 import StepList from './components/StepList';
 import TownMap from './components/TownMap';
 import TrainerCard from './components/TrainerCard';
-import { countLines } from './engine/code';
-import { buildLevel, covers, directionTo, isDark, key, same, Talker, talkersIn } from './engine/map';
+import { countLines } from './engine/commands';
+import { buildLevel, covers, directionTo, isDark, key, same, startState, STEP_MS, Talker, talkersIn } from './engine/map';
 import { prepareRunner, runProgram } from './engine/runner';
-import { startState, STEP_MS } from './engine/simulate';
 import { Frame, GameState } from './engine/types';
 import { Region, REGIONS } from './regions';
 import { loadSaved, save } from './storage';

@@ -62,7 +62,9 @@ The files in `public/sounds/` were picked from these.
 
 The names and numbers of the sound effects were looked up in [pret/pokefirered](https://github.com/pret/pokefirered).
 
-## Font and icons
+## Fonts and icons
+
+The fonts are in `public/fonts/`, each with its licence.
 
 - [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38, under the SIL Open Font License
 - [Atkinson Hyperlegible](https://fonts.google.com/specimen/Atkinson+Hyperlegible) by the Braille Institute, under the SIL Open Font License, on the pages around the game

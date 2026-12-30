@@ -9,10 +9,6 @@ export function keepOffline(): void {
       // The build writes this list of all its files; see "postbuild" in package.json
       const list = await (await fetch(`${process.env.PUBLIC_URL}/files.txt`)).text();
       active?.postMessage(['.', 'play/', ...list.trim().split('\n')]);
-      // The pixel font comes from Google, so it is sent apart: the game must not depend on it
-      await document.fonts.ready;
-      const loaded = performance.getEntriesByType('resource').map(entry => entry.name);
-      active?.postMessage(Array.from(new Set(loaded.filter(url => url.includes('//fonts.')))));
     } catch {
       // The game works just as well without it, only not offline
     }
