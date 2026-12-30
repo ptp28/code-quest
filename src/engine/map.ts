@@ -1,5 +1,5 @@
 import { ATLAS } from '../sprites/atlas';
-import { Place } from '../levels/types';
+import { Barrier, Place } from '../regions/types';
 import { Direction, Position } from '../types';
 import { GameState } from './types';
 
@@ -27,7 +27,11 @@ export function occupiedCells(level: Place): Set<string> {
   return cells;
 }
 
-/** The four tiles Snorlax sleeps on. */
+/** What still has to be done before a barrier opens. */
+export const isClosed = ({ ice }: Barrier, level: Place, state: GameState): boolean =>
+  (ice ? ice.some(p => !state.cracked.includes(key(p))) : state.items.length < (level.items || []).length);
+
+/** The four tiles the sleeper lies on. */
 export const sleeperCells = ({ sleeper: s }: Place): Position[] =>
   (s ? [s, { x: s.x + 1, y: s.y }, { x: s.x, y: s.y + 1 }, { x: s.x + 1, y: s.y + 1 }] : []);
 
@@ -58,19 +62,32 @@ export interface Talker extends Position {
   label: string;
   isPerson?: boolean;
   isSecret?: boolean;
+  isMain?: boolean;
 }
 
-export const talkersIn = (level: Place, { isAwake }: GameState): Talker[] => [
+/** A person's name in people.png as words: hoennHiker is Hiker, and coolGirl is Cool girl. */
+const nameOf = (who: string): string => {
+  const words = who.replace(/^hoenn(?=[A-Z])/, '').replace(/(?!^)[A-Z]/g, letter => ` ${letter.toLowerCase()}`);
+  return words[0].toUpperCase() + words.slice(1);
+};
+
+export const talkersIn = (level: Place, state: GameState): Talker[] => [
   ...(level.sights || []).map(({ x, y, w = 1, h = 1, name, says, isSecret }) => ({ x, y, w, h, says: [says], isSecret, label: `Look at ${name}` })),
-  ...(level.sleeper && !isAwake ? [{
-    ...level.sleeper, w: 2, h: 2, says: ['SNORLAX is fast asleep, right across the road. Shouting does nothing. It needs music.'], label: 'Look at Snorlax',
+  ...(level.sleeper && !state.isAwake ? [{
+    x: level.sleeper.x, y: level.sleeper.y, w: 2, h: 2, says: [level.sleeper.says], label: `Look at ${level.sleeper.name}`,
   }] : []),
-  ...(level.people || []).map(({ x, y, says }) => ({ x, y, w: 1, h: 1, says, label: 'Talk to this person', isPerson: true })),
+  ...(level.barriers || []).filter(b => isClosed(b, level, state)).flatMap(({ at, says, person }) =>
+    at.map(({ x, y }) => ({ x, y, w: 1, h: 1, says: [says], label: person ? `Talk to: ${nameOf(person.who)}` : 'Look at what is in the way' }))),
+  ...(level.people || []).map(({ x, y, who, says, isMain }) => ({ x, y, w: 1, h: 1, says, label: `Talk to: ${nameOf(who)}`, isPerson: true, isMain })),
 ];
 
 /** Whether an area of tiles includes a tile. */
 export const covers = ({ x, y, w = 1, h = 1 }: Position & { w?: number; h?: number }, p: Position): boolean =>
   p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
+
+/** Whether it is too dark to see a tile from where the player stands. */
+export const isDark = ({ dark }: Place, tile: Position, from: Position): boolean =>
+  !!dark && Math.hypot(tile.x - from.x, tile.y - from.y) > dark.reach && !dark.lit.some(area => covers(area, tile));
 
 /** Which way to turn to look from one tile at another. */
 export const directionTo = (from: Position, to: Position): Direction => {

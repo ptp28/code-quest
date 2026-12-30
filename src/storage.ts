@@ -10,6 +10,8 @@ export interface Saved {
   isMuted: boolean;
   isMusicOn: boolean;
   speed: number;
+  /** Larger letters, without the pixels. */
+  isTextLarge: boolean;
   /** The town or route the player was last in, by name. */
   level: string;
   /** The player's program for each level and route, by name. */
@@ -18,6 +20,8 @@ export interface Saved {
   practised: Record<string, string>;
   /** The program that won each route, by route name. */
   travelled: Record<string, string>;
+  /** How often the player has talked to someone or looked at something, by town and tile. */
+  talks: Record<string, number>;
   /** What the player typed in the boxes on the routes, by route name and box. */
   typed: Record<string, string>;
 }
@@ -58,6 +62,7 @@ function read<T>(name: string, fallback: T, isValid: (value: any) => boolean): T
 }
 
 const isStrings = (value: any) => Array.isArray(value) && value.every(v => typeof v === 'string');
+const isCounts = (value: any) => typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(k => typeof value[k] === 'number');
 const isPrograms = (value: any) => typeof value === 'object' && !Array.isArray(value) && isStrings(Object.keys(value).map(k => value[k]));
 
 export function loadSaved(): Saved {
@@ -68,11 +73,13 @@ export function loadSaved(): Saved {
     player: read<Saved['player']>('player', null, v => v === 'red' || v === 'leaf'),
     isMuted: read('isMuted', false, v => typeof v === 'boolean'),
     isMusicOn: read('isMusicOn', true, v => typeof v === 'boolean'),
+    isTextLarge: read('isTextLarge', false, v => typeof v === 'boolean'),
     speed: read('speed', 1, v => [1, 2, 4].includes(v)),
     level: read('level', '', v => typeof v === 'string'),
     programs: read('programs', {}, isPrograms),
     practised: read('practised', {}, isPrograms),
     travelled: read('travelled', {}, isPrograms),
+    talks: read('talks', {}, isCounts),
     typed: read('typed', {}, isPrograms),
   };
 }

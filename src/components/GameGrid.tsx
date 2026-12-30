@@ -2,15 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box } from '@mui/material';
 import { distance, key, mapSize, same, Talker, talkersIn } from '../engine/map';
 import { GameState } from '../engine/types';
-import { Place, PLACES } from '../levels';
+import { Hero, Place } from '../regions';
 import { PIXEL_FONT, spriteUrl } from '../theme';
-import { Direction, Player, Position } from '../types';
+import { Direction, Position } from '../types';
 import { Actor, drawActors, drawBackground, Sprites, TILE } from './drawScene';
 import LevelCompleteBanner from './LevelCompleteBanner';
 
 interface GameGridProps {
+  /** Every town of the region, so their pictures are ready before one travels there. */
+  places: Place[];
   level: Place;
-  player: Player;
+  hero: Hero;
   state: GameState;
   /** How long the current step lasts. */
   stepMs: number;
@@ -20,12 +22,15 @@ interface GameGridProps {
   mark?: Position;
   /** Which way people look after being spoken to, by town and tile. */
   turned: Record<string, Direction>;
+  /** Those with a bubble over their head. */
+  bubbles: Talker[];
+  /** Whether the bubbles bounce. They stand still in a town already won. */
+  isCalling: boolean;
   /** The player clicked something that has something to say. Left out while a program runs. */
   onTalk?: (talker: Talker) => void;
 }
 
 const FADE_MS = 260;
-const VICTORY: Record<Player, string> = { red: 'victory.gif', leaf: 'victory-leaf.png' };
 
 function loadImage(name: string, triesLeft = 2): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -36,17 +41,18 @@ function loadImage(name: string, triesLeft = 2): Promise<HTMLImageElement> {
   });
 }
 
-/** Shrinks a badge to tile size so it matches the pixel art around it. */
-function pixelateBadge(badge: HTMLImageElement): HTMLCanvasElement {
+/** Shrinks a gym badge to tile size so it matches the pixel art around it. An item is pixel art already. */
+function pixelateBadge(badge: HTMLImageElement, isItem?: boolean): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = TILE;
+  canvas.width = isItem ? badge.width : TILE;
+  canvas.height = isItem ? badge.height : TILE;
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(badge, 0, 0, TILE, TILE);
+  ctx.drawImage(badge, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
-const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGridShown, mark, turned, onTalk }) => {
+const GameGrid: React.FC<GameGridProps> = ({ places, level, hero, state, stepMs, isGridShown, mark, turned, bubbles, isCalling, onTalk }) => {
   const { width, height } = mapSize(level);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [sprites, setSprites] = useState<Sprites | null>(null);
@@ -59,23 +65,22 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
 
   useEffect(() => {
     let current = true;
-    const names = ['world.png', 'people.png', `${player}.png`, VICTORY[player], ...PLACES.map(l => `badges/${l.badge.sprite}`),
-      ...PLACES.map(l => `maps/${l.scenery}.png`)];
+    const pictures = places.flatMap(l => [l.scenery, ...(l.otherSceneries || [])]);
+    const names = ['world.png', 'people.png', hero.walk, hero.victory, ...places.map(l => `badges/${l.badge.sprite}`),
+      ...pictures.map(name => `maps/${name}.png`)];
     Promise.all(names.map(name => loadImage(name)))
       .then(([world, people, walk, victory, ...rest]) => {
         const badges: Sprites['badges'] = {};
         const scenery: Sprites['scenery'] = {};
-        PLACES.forEach((l, i) => {
-          badges[l.badge.sprite] = pixelateBadge(rest[i]);
-          scenery[l.scenery] = rest[PLACES.length + i];
-        });
+        places.forEach((l, i) => { badges[l.badge.sprite] = pixelateBadge(rest[i], l.badge.isItem); });
+        pictures.forEach((name, i) => { scenery[name] = rest[places.length + i]; });
         if (!current) return;
         setSprites({ world, people, walk, victory, badges, scenery });
         setFailed(false);
       })
       .catch(() => current && setFailed(true));
     return () => { current = false; };
-  }, [player]);
+  }, [hero, places]);
 
   // The scenery only changes with the level, so draw it once and reuse it
   const { gateOpen } = state;
@@ -90,14 +95,14 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
   const draw = useCallback((actor: Actor, fade = 0) => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx || !sprites || !background) return;
-    const people = level.people?.map(p => ({ ...p, facing: turned[level.name + key(p)] || p.facing }));
+    const people = level.people?.map(p => ({ ...p, who: (p.isRival && hero.rival) || p.who, facing: turned[level.name + key(p)] || p.facing }));
     drawActors(ctx, background, sprites, { ...level, people }, state, actor, beatRef.current);
     if (fade > 0) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = `rgba(0,0,0,${fade})`;
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     }
-  }, [sprites, background, level, state, turned]);
+  }, [sprites, background, level, hero, state, turned]);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -223,7 +228,7 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
         return (
           <Box key={i} sx={{ ...cellBox(x, y), border: '1px solid rgba(255,255,255,0.35)', pointerEvents: 'none' }}>
             {((x === 0 && y % 5 === 0) || (y === 0 && x % 5 === 0)) && (
-              <Box component="span" sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', font: '10px/1.2 monospace', px: '2px', display: 'inline-block' }}>
+              <Box component="span" sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', font: '0.625rem/1.2 monospace', px: '2px', display: 'inline-block' }}>
                 {x || y}
               </Box>
             )}
@@ -251,7 +256,27 @@ const GameGrid: React.FC<GameGridProps> = ({ level, player, state, stepMs, isGri
             '@media (pointer: coarse)': { '&::after': { content: '""', position: 'absolute', inset: '-8px' } },
             '@media (hover: hover)': { '&:hover': { outline: '3px solid #f8d030' } },
           }}
-        />
+        >
+          {bubbles.some(b => same(b, t)) && (
+            <Box
+              component="img"
+              src={spriteUrl('bubble.png')}
+              alt=""
+              sx={{
+                position: 'absolute',
+                // People are half a tile taller than the tile they stand on
+                bottom: '145%',
+                left: '50%',
+                width: 'max(100%, 16px)',
+                translate: '-50%',
+                imageRendering: 'pixelated',
+                '@keyframes bubble': { '50%': { transform: 'translateY(-12%)' } },
+                animation: isCalling ? 'bubble 1s steps(1) infinite' : undefined,
+                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+              }}
+            />
+          )}
+        </Box>
       ))}
 
       {mark && (

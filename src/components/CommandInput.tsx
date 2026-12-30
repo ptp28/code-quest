@@ -3,7 +3,7 @@ import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import Stop from '@mui/icons-material/Stop';
 import { Command } from '../engine/code';
-import { Snippet } from '../levels';
+import { Snippet } from '../regions';
 import { highlight } from './highlight';
 
 interface CommandInputProps {
@@ -41,9 +41,10 @@ const SNIPPETS: Record<Snippet, string> = {
   for: 'for (let i = 0; i < 3; i++) {\n  \n}',
   function: 'function myMoves() {\n  \n}',
   while: "while (canMove('right')) {\n  \n}",
-  if: 'if (readNumber() > 50) {\n  \n} else {\n  \n}',
+  if: "if (canMove('right')) {\n  \n} else {\n  \n}",
   'console.log': "console.log('')",
   'for of': 'for (const thing of list) {\n  \n}',
+  gaps: 'console.log(`${}`)',
 };
 /**
  * How each command appears in the editor. `insert` goes on a line of its own unless it is `inline`.
@@ -61,6 +62,7 @@ const BUTTONS: Record<Command, { insert: string; inline?: boolean; tryLabel?: st
   play: { insert: 'play(tune)' },
   canMove: { insert: "canMove('right')", inline: true },
   readNumber: { insert: 'readNumber()', inline: true },
+  read: { insert: 'read()', inline: true },
   collectBadge: { insert: 'collectBadge()' },
   startGame: { insert: 'startGame()' },
 };
@@ -68,6 +70,8 @@ const BUTTONS: Record<Command, { insert: string; inline?: boolean; tryLabel?: st
 const CommandInput: React.FC<CommandInputProps> = ({
   code, onChange, onRun, onStop, onTry, isRunning, commands, snippets, activeLine, errorLine, children, tools,
 }) => {
+  /** An if about something the town has: its machines or notes, or else the way. */
+  const asked = commands.includes('readNumber') ? 'readNumber() > 50' : commands.includes('read') ? 'read() > 50' : "canMove('right')";
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -150,15 +154,15 @@ const CommandInput: React.FC<CommandInputProps> = ({
           position: 'relative',
           display: 'flex',
           flex: '1 1 auto',
-          minHeight: { xs: 190, md: 66 },
-          height: { xs: 190, md: 66 },
+          minHeight: { xs: 190, md: 88 },
+          height: { xs: 190, md: 88 },
           overflow: 'hidden',
           bgcolor: '#181c28',
           border: '3px solid #485070',
           borderRadius: '8px',
-          font: `14px/${LINE_HEIGHT}px Menlo, Consolas, monospace`,
+          font: `var(--code-size)/${LINE_HEIGHT}px Menlo, Consolas, monospace`,
           // An iPhone zooms in on smaller text as soon as one taps it
-          '@supports (-webkit-touch-callout: none)': { fontSize: '16px' },
+          '@supports (-webkit-touch-callout: none)': { fontSize: 'max(16px, var(--code-size))' },
           '&:focus-within': { borderColor: '#f8d030' },
         }}
       >
@@ -219,13 +223,14 @@ const CommandInput: React.FC<CommandInputProps> = ({
         />
       </Box>
 
-      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap role="group" aria-label="Insert code">
+      {/* On a phone Run comes first, so that it is in sight together with the code */}
+      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap role="group" aria-label="Insert code" sx={{ order: { xs: 1, md: 0 } }}>
         {commands.map(command => (
           <Chip key={command} size="small" label={BUTTONS[command].insert} disabled={isRunning} variant="outlined"
             onClick={() => insert(BUTTONS[command].insert, !BUTTONS[command].inline)} />
         ))}
         {snippets.map(snippet => (
-          <Chip key={snippet} size="small" label={snippet} disabled={isRunning} color="secondary" onClick={() => insert(SNIPPETS[snippet], true)} />
+          <Chip key={snippet} size="small" label={snippet} disabled={isRunning} color="secondary" onClick={() => insert(SNIPPETS[snippet].replace("if (canMove('right'))", `if (${asked})`), true)} />
         ))}
       </Stack>
 
@@ -238,7 +243,7 @@ const CommandInput: React.FC<CommandInputProps> = ({
         {children}
       </Box>
 
-      <Box sx={{ containerType: 'inline-size' }}>
+      <Box sx={{ containerType: 'inline-size', order: { xs: 2, md: 0 } }}>
         <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" sx={TOOLS}>
           {onTry && (
             <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center" role="group" aria-label="Explore, one step at a time">

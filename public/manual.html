@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poké Code manual</title>
+<meta name="description" content="How to play Poké Code, and every command in it.">
+<meta name="theme-color" content="#c83028">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Poké Code manual">
+<meta property="og:description" content="How to play Poké Code, and every command in it.">
+<meta property="og:image" content="https://ptp28.github.io/poke-code/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="bar"><nav aria-label="Pages"><a class="home" href="./">Poké Code</a><a href="manual.html" aria-current="page">Manual</a><a href="towns.html">Towns</a><a href="about.html">About</a><a class="play" href="play/">Play</a><span class="break"></span></nav></header>
+<main id="main">
+<div class="cover" style="background-image:url(sprites/maps/cover_manual.png)"><h1>Manual</h1></div>
+<div class="booklet"><div class="wide"><div class="sheet">
+<aside><ol aria-label="Contents"><li><a href="#start">Your first minute</a></li><li><a href="#badge">Winning a town</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#commands">All commands</a></li><li><a href="#extra">Routes and extras</a></li><li><a href="#install">Playing offline</a></li></ol></aside>
+<article>
+<section id="start"><h2>Your first minute</h2>
+<ol><li>Choose who you are: Red or Leaf in Kanto, Brendan or May in Hoenn.</li><li>You stand in Pallet Town, and two steps are written for you already. Press <strong>Run program</strong>, or Ctrl + Enter (Cmd + Enter on a Mac).</li><li>Change the lines and run them again. At home you carry on from where you stand, so just look around.</li><li>Walk into people, or click them, to hear what they have to say.</li><li>Ready to leave? Write <code>startGame()</code> and run it.</li></ol>
+<div class="with"><span class="who" style="--i:33;--way:0"></span><div class="window"><p class="says">The computer does exactly what you write. Not what you meant. What you write! Incredible!</p></div></div>
+<p>You need to know no code, and nothing about Pokémon. Whatever you need is explained when you get there.</p></section>
+<section id="badge"><h2>Winning a town</h2>
+<p>From Pewter City on, every run begins at the same tile. Write the whole way to the badge in one program, and end it with <code>collectBadge()</code>. If a town wants something else, it says so when you arrive.</p>
+<p>Some later towns change on every run. Your program is tried on several versions and must win them all, so a lucky guess is not enough.</p>
+<p>Stuck? Press <strong>Hint</strong>. Every town has more than one.</p></section>
+<section id="wrong"><h2>When it goes wrong</h2>
+<p>It will, and that is most of programming. A run stops at its first mistake. The game says in plain words what happened, and usually marks the line.</p>
+<div class="faults"><div><pre>moveright()</pre><div class="window"><p class="says">There is no moveright. Did you mean moveRight? Capital letters matter.</p></div></div><div><pre>moveRight(3)</pre><div class="window"><p class="says">moveRight() always moves one step. For more steps, write it more than once.</p></div></div><div><pre>moveUp()
+moveUp()
+moveUp()</pre><div class="window"><p class="says">moveUp() walked into the gym.</p></div></div></div>
+<p>Nothing is lost. Change the line, and run it again.</p></section>
+<section id="commands"><h2>All commands</h2>
+<p>Each one is introduced where you first need it, and the buttons under the editor type them for you. The rest is ordinary JavaScript: loops, functions and variables all work.</p>
+<table class="table"><thead><tr><th>Command</th><th>What it does</th><th>First seen in</th></tr></thead><tbody><tr><td><code>moveUp()</code><br><code>moveDown()</code><br><code>moveLeft()</code><br><code>moveRight()</code></td><td>Walk one tile.</td><td>Pallet Town</td></tr>
+<tr><td><code>startGame()</code></td><td>Take the Codedex and begin the journey, from anywhere in your home town.</td><td>Pallet Town</td></tr>
+<tr><td><code>collectBadge()</code></td><td>Pick up the badge you stand on. That wins the town.</td><td>Pewter City</td></tr>
+<tr><td><code>portal()</code></td><td>Go through the cave, or the teleport pad, you stand on.</td><td>Cerulean City</td></tr>
+<tr><td><code>takeGift()</code></td><td>Take Mr. Fuji's flute. It answers with today's tune.</td><td>Lavender Town</td></tr>
+<tr><td><code>play(tune)</code></td><td>Play a tune to the sleeping Snorlax.</td><td>Lavender Town</td></tr>
+<tr><td><code>pickUp()</code></td><td>Pick up the item you stand on.</td><td>Fuchsia City</td></tr>
+<tr><td><code>move('right')</code></td><td>Walk one tile the way you say: 'up', 'down', 'left' or 'right'.</td><td>Saffron City</td></tr>
+<tr><td><code>canMove('right')</code></td><td>Is the next tile that way free? The answer is true or false.</td><td>Saffron City</td></tr>
+<tr><td><code>readNumber()</code></td><td>The number on the quiz machine in front of you.</td><td>Cinnabar Island</td></tr>
+<tr><td><code>read()</code></td><td>What is written where you stand: a number, a word, a list or a record.</td><td>Oldale Town, Hoenn</td></tr>
+</tbody></table></section>
+<section id="extra"><h2>Routes and extras</h2>
+<p>All of this is optional. You can reach both endings without it.</p>
+<ul><li><strong>Routes</strong> connect the towns: eleven in Kanto and seventeen in Hoenn. There is no map there. You write small programs with text and numbers, such as a sign, a bill or a battle.</li><li><strong>Practice</strong> is one more task on the same map, once you have won a town. Every gym town has one, and Lavender Town.</li><li><strong>Stars</strong> are for finishing within a town's number of lines.</li></ul></section>
+<section id="install"><h2>Playing offline</h2>
+<p>Open the game in your browser, and choose <strong>Install</strong> in the address bar or the menu. Some browsers call it <strong>Add to Dock</strong> or <strong>Add to Home Screen</strong>. The game then has its own window and also opens without a connection.</p>
+<p>Your badges and programs are saved in the browser you play in. They do not move to another computer, and clearing the browser's data for this site erases them.</p>
+<p><a class="go" href="play/">Play Poké Code</a></p></section>
+</article></div></div></div>
+</main>
+<footer><div class="wide">
+<p>Poké Code is a free fan game, made for fun and for learning. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or Niantic. Pokémon, Pokémon GO, and their characters, art, music and sounds belong to their owners.</p>
+<ul><li><a href="play/">Play</a></li><li><a href="manual.html">Manual</a></li><li><a href="towns.html">Towns</a></li><li><a href="about.html">About and credits</a></li><li><a href="https://github.com/ptp28/poke-code">Source code on GitHub</a></li></ul>
+</div></footer>
+</body>
+</html>

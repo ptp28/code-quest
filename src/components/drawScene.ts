@@ -1,7 +1,7 @@
 import { ATLAS, PEOPLE, SpriteName } from '../sprites/atlas';
-import { key } from '../engine/map';
+import { isClosed, isDark, key, mapSize } from '../engine/map';
 import { GameState } from '../engine/types';
-import { Place } from '../levels';
+import { Item, Person, Place } from '../regions/types';
 import { Direction, Position } from '../types';
 
 // Everything is drawn at the Game Boy Advance's native 16px tile size, then the
@@ -15,6 +15,7 @@ export interface Sprites {
   people: HTMLImageElement;
   walk: HTMLImageElement;
   victory: HTMLImageElement;
+  /** Gym badges are the size of a tile. Items may be a little larger. */
   badges: Record<string, HTMLCanvasElement>;
   /** The painted background of each level, by its `scenery` name. */
   scenery: Record<string, HTMLImageElement>;
@@ -42,6 +43,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, { world, scenery }
   level.map.forEach((row, y) => row.split('').forEach((char, x) => {
     if (tiles[char]) sprite(tiles[char], x, y);
   }));
+  (level.mats || []).forEach(m => sprite(m.sprite, m.x, m.y));
   (level.buildings || []).forEach(b => sprite(b.sprite, b.x, b.y));
   (level.portals || []).forEach(pair => pair.forEach(p => sprite(level.portalStyle || 'cave', p.x, p.y)));
   (level.quizzes || []).forEach(q => {
@@ -72,23 +74,40 @@ export function drawActors(
     ctx.globalAlpha = 1;
   };
 
-  (level.items || []).forEach(item => {
-    if (!state.items.includes(key(item))) drawSprite(ctx, world, 'ball', item.x * TILE, item.y * TILE);
-  });
+  const atTile = (name: SpriteName, tile: string) => {
+    const [x, y] = tile.split(',').map(Number);
+    drawSprite(ctx, world, name, x * TILE, y * TILE);
+  };
+  state.cracked.forEach((tile, i) => atTile(state.cracked.indexOf(tile) < i ? 'breaking' : 'cracked', tile));
+  if (state.sprung && level.traps?.sprite) atTile(level.traps.sprite, state.sprung);
+  if (state.sprung && level.ice) atTile('hole', state.sprung);
+
+  /** Things of any size stand in the middle of their tile. */
+  const drawItem = ({ x, y, sprite, up = 0 }: Item) => {
+    if (!sprite) return drawSprite(ctx, world, 'ball', x * TILE, y * TILE);
+    const [, , w, h] = ATLAS[sprite];
+    return drawSprite(ctx, world, sprite, x * TILE + Math.floor((TILE - w) / 2), (y + 1) * TILE - 1 - h - up);
+  };
+  (level.items || []).filter(item => !state.items.includes(key(item))).forEach(drawItem);
+  level.duds?.at.forEach(dud => drawItem(state.sprung === key(dud) && level.duds!.sprite ? { x: dud.x, y: dud.y, sprite: level.duds!.sprite } : dud));
 
   const bob = (beat % 2) * 2;
-  if (level.gift && !state.hasGift) drawSprite(ctx, world, 'flute', level.gift.x * TILE - 3, level.gift.y * TILE + 1 - bob);
-  if (level.sleeper && !state.isAwake) drawSprite(ctx, world, 'snorlax', level.sleeper.x * TILE, level.sleeper.y * TILE);
+  if (level.gift && !state.hasGift) drawSprite(ctx, world, level.gift.sprite, level.gift.x * TILE - 3, level.gift.y * TILE + 1 - bob);
+  if (level.sleeper && !state.isAwake) drawSprite(ctx, world, level.sleeper.sprite, level.sleeper.x * TILE, level.sleeper.y * TILE);
 
-  const drawPerson = (p: NonNullable<Place['people']>[number]) => {
+  const drawPerson = (p: Position & Pick<Person, 'who' | 'facing'>) => {
     shadow(p.x, p.y);
     ctx.drawImage(people, PEOPLE[p.who] * TILE, ROW[p.facing] * 24, TILE, 24, p.x * TILE, p.y * TILE - 9, TILE, 24);
   };
-  const cast = [...(level.people || [])].sort((a, b) => a.y - b.y);
+  const inTheWay = (level.barriers || []).filter(b => isClosed(b, level, state));
+  inTheWay.forEach(({ at, sprite }) => at.forEach(p => sprite && drawSprite(ctx, world, sprite, p.x * TILE, p.y * TILE)));
+  const guards = inTheWay.flatMap(({ at, person }) => (person ? at.map(p => ({ ...p, ...person })) : []));
+  const cast = [...(level.people || []), ...guards].sort((a, b) => a.y - b.y);
   cast.filter(p => p.y <= actor.y).forEach(drawPerson);
   if (!state.won && !level.exits) {
     // The badge bobs, so it never looks like part of the scenery
-    ctx.drawImage(badges[level.badge.sprite], level.goal.x * TILE, level.goal.y * TILE - bob);
+    const badge = badges[level.badge.sprite];
+    ctx.drawImage(badge, level.goal.x * TILE + Math.floor((TILE - badge.width) / 2), (level.goal.y + 1) * TILE - badge.height - bob);
   }
   shadow(actor.x, actor.y);
   const [px, py] = [Math.round(actor.x * TILE), Math.round(actor.y * TILE) - TILE];
@@ -96,4 +115,14 @@ export function drawActors(
   if (state.won) ctx.drawImage(victory, px + 8 - Math.floor(victory.width / 2), py + Math.max(0, 31 - victory.height));
   else ctx.drawImage(walk, actor.frame * 16, ROW[actor.facing] * 32, 16, 32, px, py, 16, 32);
   cast.filter(p => p.y > actor.y).forEach(drawPerson);
+  if (state.won) level.finale?.forEach(({ sprite, x, y }) => drawSprite(ctx, world, sprite, x * TILE, y * TILE - bob));
+
+  if (!level.dark || state.won) return;
+  ctx.fillStyle = '#000';
+  const { width, height } = mapSize(level);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isDark(level, { x, y }, actor)) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    }
+  }
 }

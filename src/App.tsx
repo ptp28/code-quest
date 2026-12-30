@@ -11,18 +11,18 @@ import HallOfFame from './components/HallOfFame';
 import Intro from './components/Intro';
 import NewGame from './components/NewGame';
 import RouteScreen from './components/RouteScreen';
+import StepList from './components/StepList';
 import TownMap from './components/TownMap';
 import TrainerCard from './components/TrainerCard';
 import { countLines } from './engine/code';
-import { buildLevel, covers, directionTo, key, Talker, talkersIn } from './engine/map';
+import { buildLevel, covers, directionTo, isDark, key, same, Talker, talkersIn } from './engine/map';
 import { prepareRunner, runProgram } from './engine/runner';
 import { startState, STEP_MS } from './engine/simulate';
 import { Frame, GameState } from './engine/types';
-import { LEVELS, PLACES, ROUNDS } from './levels';
-import { ROUTES } from './routes';
+import { Region, REGIONS } from './regions';
 import { loadSaved, save } from './storage';
 import { playSound, prepareSounds, setMusic, setMuted } from './sounds';
-import { PIXEL_FONT, spriteUrl, theme } from './theme';
+import { LARGE_TEXT, PIXEL_FONT, spriteUrl, theme } from './theme';
 import { Direction, Position } from './types';
 
 const SEEDS_PER_RUN = 12;
@@ -33,7 +33,6 @@ function App() {
   const [badges, setBadges] = useState(saved.badges);
   const [stars, setStars] = useState(saved.stars);
   const [player, setPlayer] = useState(saved.player);
-  const hero = player || 'red';
   const [isMuted, setIsMuted] = useState(saved.isMuted);
   const [isMusicOn, setIsMusicOn] = useState(saved.isMusicOn);
   const [programs, setPrograms] = useState(saved.programs);
@@ -43,25 +42,31 @@ function App() {
   const [debugCode, setDebugCode] = useState<string | null>(null);
   const [isDebugMode, setIsDebugMode] = useState(window.location.hash === '#debug');
 
+  const [regionIndex, setRegionIndex] = useState(() =>
+    Math.max(0, REGIONS.findIndex(({ places: all, routes: roads }) => [...all, ...roads].some(({ name }) => name === saved.level))));
+  const region = REGIONS[regionIndex];
+  const { levels, places, rounds, routes } = region;
+  const hero = region.heroes[player || 'red'];
+
   // A town already won stays open, even if a new one has been added before it
   const isOpen = (index: number, earned = badges) =>
-    index === 0 || [PLACES[index - 1], PLACES[index]].some(l => earned.includes(l.badge.name));
+    index === 0 || [places[index - 1], places[index]].some(l => earned.includes(l.badge.name));
   /** A route opens together with the town it leads to. The last one waits for the last badge. */
   const isRouteOpen = (index: number, earned = badges) =>
-    (index < PLACES.length - 1 ? isOpen(index + 1, earned) : earned.includes(PLACES[index].badge.name));
+    (index < places.length - 1 ? isOpen(index + 1, earned) : earned.includes(places[index].badge.name));
   const [levelIndex, setLevelIndex] = useState(() => {
-    const last = [PLACES, ROUTES].map(all => all.findIndex(({ name }) => name === saved.level)).find(i => i >= 0) ?? 0;
+    const last = [places, routes].map(all => all.findIndex(({ name }) => name === saved.level)).find(i => i >= 0) ?? 0;
     return isOpen(last, saved.badges) ? last : 0;
   });
   const [isPractice, setIsPractice] = useState(false);
   /** Set while the player is on a route, which leads on from the town they were in. */
   const [routeIndex, setRouteIndex] = useState(() => {
-    const last = ROUTES.findIndex(({ name }) => name === saved.level);
+    const last = routes.findIndex(({ name }) => name === saved.level);
     return last >= 0 && isRouteOpen(last, saved.badges) ? last : undefined;
   });
-  const route = routeIndex === undefined ? undefined : ROUTES[routeIndex];
+  const route = routeIndex === undefined ? undefined : routes[routeIndex];
   const [seed, setSeed] = useState(newSeed);
-  const baseLevel = (isPractice ? ROUNDS : PLACES)[levelIndex];
+  const baseLevel = (isPractice ? rounds : places)[levelIndex];
   /** A practice round has a program of its own, so the one that won the town is safe. */
   const programName = route ? route.name : baseLevel.name + (isPractice ? ' practice' : '');
   /** Where the player's own program waits while a route shows a solution. */
@@ -73,11 +78,11 @@ function App() {
   const [message, setMessage] = useState('');
   const [log, setLog] = useState<Frame[]>([]);
   const [mark, setMark] = useState<Position>();
-  const [talks, setTalks] = useState<Record<string, number>>({});
+  const [talks, setTalks] = useState(saved.talks);
   const [turned, setTurned] = useState<Record<string, Direction>>({});
   const [dialog, setDialog] = useState<'intro' | 'map' | 'codedex' | 'card' | 'newGame' | undefined>(saved.player ? undefined : 'intro');
-  /** The ending. It waits until no program runs and no other dialog is open. */
-  const [isFameOpen, setIsFameOpen] = useState(false);
+  /** The region whose ending is shown. It waits until no program runs and no other dialog is open. */
+  const [fame, setFame] = useState<Region>();
   /** The code thrown away by "Reset code", so it can be brought back. */
   const [discarded, setDiscarded] = useState<string>();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -87,6 +92,7 @@ function App() {
   const [errorLine, setErrorLine] = useState<number>();
   const [stepMs, setStepMs] = useState(STEP_MS);
   const [speed, setSpeed] = useState(saved.speed);
+  const [isTextLarge, setIsTextLarge] = useState(saved.isTextLarge);
   const [isGridShown, setIsGridShown] = useState(false);
   const [hintIndex, setHintIndex] = useState(0);
   const speedRef = useRef(speed);
@@ -104,9 +110,11 @@ function App() {
   useEffect(() => { save('isMusicOn', isMusicOn); setMusic(isMusicOn); }, [isMusicOn]);
   useEffect(() => { save('isMuted', isMuted); setMuted(isMuted); }, [isMuted]);
   useEffect(() => save('speed', speed), [speed]);
+  useEffect(() => { save('isTextLarge', isTextLarge); document.documentElement.classList.toggle(LARGE_TEXT, isTextLarge); }, [isTextLarge]);
   useEffect(() => save('programs', programs), [programs]);
   useEffect(() => save('practised', practised), [practised]);
   useEffect(() => save('travelled', travelled), [travelled]);
+  useEffect(() => save('talks', talks), [talks]);
   useEffect(() => save('typed', typed), [typed]);
   useEffect(() => save('level', (route || baseLevel).name), [route, baseLevel]);
   useEffect(() => { prepareRunner().catch(() => undefined); }, []);
@@ -130,6 +138,16 @@ function App() {
   }, []);
   useEffect(() => stop, [stop]);
 
+  // The town's heading isn't there yet when enterLevel() leaves a route, so it gets the focus here
+  const wasOnRoute = useRef(false);
+  useEffect(() => {
+    if (wasOnRoute.current && routeIndex === undefined) {
+      stageRef.current?.scrollIntoView({ block: 'nearest' });
+      headingRef.current?.focus({ preventScroll: true });
+    }
+    wasOnRoute.current = routeIndex !== undefined;
+  }, [routeIndex]);
+
   const clearMistake = () => {
     setErrorLine(undefined);
     setMark(undefined);
@@ -148,30 +166,32 @@ function App() {
   const showFame = () => {
     window.clearTimeout(fameTimerRef.current);
     fameTimerRef.current = 0;
-    setIsFameOpen(true);
+    setFame(region);
   };
 
-  const enterLevel = (index: number, toPractice = false) => {
+  const enterLevel = (index: number, toPractice = false, toRegion = regionIndex) => {
     stop();
     showStage();
     headingRef.current?.focus({ preventScroll: true });
     const nextSeed = newSeed();
     setRouteIndex(undefined);
+    setRegionIndex(toRegion);
     setLevelIndex(index);
     setIsPractice(toPractice);
     setSeed(nextSeed);
-    setState(startState(buildLevel((toPractice ? ROUNDS : PLACES)[index], nextSeed)));
+    setState(startState(buildLevel(REGIONS[toRegion][toPractice ? 'rounds' : 'places'][index], nextSeed)));
     setMessage('');
     setLog([]);
     clearMistake();
     // Going back to the start of the same level keeps its code
-    if (route || index !== levelIndex || toPractice !== isPractice) forgetCode();
+    if (route || toRegion !== regionIndex || index !== levelIndex || toPractice !== isPractice) forgetCode();
   };
 
   const takeRoute = (index: number) => {
     stop();
     forgetCode();
     if (fameTimerRef.current) showFame(); // not in the middle of the route
+    setLevelIndex(index);
     setRouteIndex(index);
   };
 
@@ -198,7 +218,7 @@ function App() {
     if (!isOneStep) setLog([]);
 
     const seeds = from ? [seed] : Array.from({ length: SEEDS_PER_RUN }, newSeed);
-    const result = await runProgram({ levelIndex, isPractice, code: program, seeds, from });
+    const result = await runProgram({ regionIndex, levelIndex, isPractice, code: program, seeds, from });
     if (runRef.current !== id) return;
 
     const played = buildLevel(baseLevel, result.seed);
@@ -208,7 +228,7 @@ function App() {
     const finish = () => {
       stop();
       const last = result.frames[result.frames.length - 1];
-      if ((result.errorLine || result.errorAt) && last?.sound !== 'bump') playSound('mistake');
+      if ((result.errorLine || result.errorAt) && !['bump', 'boom', 'break', 'fall'].includes(last?.sound || '')) playSound('mistake');
       if (result.won && isPractice) {
         if (!isDebugMode) setPractised(prev => ({ ...prev, [baseLevel.name]: program }));
         setMessage(baseLevel.victory);
@@ -219,10 +239,10 @@ function App() {
         if (!badges.includes(badge.name)) {
           setBadges(prev => [...prev, badge.name]);
           // Let the banner play before the ending. Not on timerRef: a new run would cancel it.
-          const isLast = !baseLevel.isHome && LEVELS.every(l => l === baseLevel || badges.includes(l.badge.name));
+          const isLast = !baseLevel.isHome && levels.every(l => l === baseLevel || badges.includes(l.badge.name));
           if (isLast) fameTimerRef.current = window.setTimeout(showFame, 4000);
         }
-        setMessage(`${victory} ${hero.toUpperCase()} received the ${badge.name}! ${isDebugMode || !starLines ? '' : star
+        setMessage(`${victory} ${hero.name} received the ${badge.name}! ${isDebugMode || !starLines ? '' : star
           ? 'And a star!'
           : `Can you do it in ${starLines} lines for a star?`}`);
       } else if (result.met) {
@@ -255,7 +275,7 @@ function App() {
       setStepMs(ms);
       setActiveLine(isOneStep ? undefined : frame.line);
       if (frame.message) setMessage(frame.message);
-      if (frame.sound) playSound(frame.sound);
+      if (frame.sound) playSound(region.tunes?.[frame.sound] || frame.sound);
       // A win counts at once, so stopping during the victory pose can't lose it
       if (frame.state.won) finish();
       else timerRef.current = window.setTimeout(() => play(index + 1), ms);
@@ -270,11 +290,11 @@ function App() {
   };
   const closeDialog = () => setDialog(undefined);
 
-  /** Forgets everything but the sound settings, and begins with Professor Oak again. */
+  /** Forgets everything but the settings, and begins with the first region's professor again. */
   const startNewGame = () => {
     window.clearTimeout(fameTimerRef.current);
     fameTimerRef.current = 0;
-    setIsFameOpen(false);
+    setFame(undefined);
     setBadges([]);
     setStars([]);
     setPlayer(null);
@@ -286,12 +306,21 @@ function App() {
     setTurned({});
     setIsDebugMode(false);
     forgetCode();
-    enterLevel(0);
+    enterLevel(0, false, 0);
     setDialog('intro');
   };
 
   const isHint = message.startsWith('Hint ');
   const hasWonBefore = !isPractice && (isDebugMode || badges.includes(level.badge.name));
+  /** Someone in the home town calls a newcomer, until they talk to anyone or walk off. */
+  const greeter = level.greeter && !hasWonBefore && same(state.position, level.start)
+    && !Object.keys(talks).some(id => id.startsWith(level.name)) ? level.greeter : undefined;
+  /** What a bubble must not hide. The player's head is in the tile above theirs. */
+  const keptClear = [state.position, { x: state.position.x, y: state.position.y - 1 }, level.goal, ...(level.mats || []), ...(level.items || [])];
+  /** The main people the player hasn't talked to. While a program runs, the map belongs to the player. */
+  const bubbles = isRunning || state.won ? [] : talkersIn(level, state).filter(t =>
+    t.isMain && !keptClear.some(p => p.x === t.x && p.y <= t.y && p.y >= t.y - 2)
+    && !talks[level.name + key(t)] && !isDark(level, t, state.position) && (!greeter || same(t, greeter)));
   const canPractise = hasWonBefore && !!level.practice;
 
   const showHint = () => {
@@ -301,7 +330,7 @@ function App() {
     setHintIndex((hintIndex + 1) % baseLevel.hints.length);
   };
 
-  /** Where to go on from. In Pallet Town one can stay after the game has begun. */
+  /** Where to go on from. In the home town one can stay after the game has begun. */
   const here = level.isHome ? { ...state, won: false } : state.won ? startState(level) : state;
 
   const editCode = (value: string) => {
@@ -346,22 +375,29 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       {dialog === 'intro' && (
-        <Intro onChoose={choice => { setPlayer(choice); closeDialog(); }} onClose={player ? closeDialog : undefined} />
+        <Intro region={region} onChoose={choice => { setPlayer(choice); closeDialog(); }} onClose={player ? closeDialog : undefined} />
       )}
       {dialog === 'codedex' && (
         <Codedex
+          region={region}
           earned={badges}
           isReached={index => isDebugMode || isOpen(index)}
           practised={practised}
-          player={hero}
+          hero={hero}
           first={Math.max(0, levelIndex - 1)}
           onPractise={index => { closeDialog(); enterLevel(index, true); }}
-          onHearOak={() => setDialog('intro')}
+          onHearProfessor={() => setDialog('intro')}
           onClose={closeDialog}
         />
       )}
       {dialog === 'map' && (
         <TownMap
+          region={region}
+          onChangeRegion={index => {
+            enterLevel(0, false, index);
+            // On a first visit, its professor has something to say
+            setDialog(badges.includes(REGIONS[index].places[0].badge.name) ? undefined : 'intro');
+          }}
           current={levelIndex}
           earned={badges}
           stars={stars}
@@ -376,19 +412,21 @@ function App() {
       )}
       {dialog === 'card' && (
         <TrainerCard
+          region={region}
           earned={badges}
           stars={stars}
-          player={hero}
-          onShowFame={() => { closeDialog(); setIsFameOpen(true); }}
+          hero={hero}
+          onShowFame={() => { closeDialog(); showFame(); }}
           onClose={closeDialog}
         />
       )}
       {dialog === 'newGame' && <NewGame onStart={startNewGame} onClose={closeDialog} />}
-      {isFameOpen && !dialog && !isRunning && (
-        <HallOfFame player={hero} stars={stars.length} onClose={() => setIsFameOpen(false)} />
+      {fame && !dialog && !isRunning && (
+        <HallOfFame region={fame} hero={fame.heroes[player || 'red']} stars={fame.levels.filter(({ name }) => stars.includes(name)).length} onClose={() => setFame(undefined)} />
       )}
       <Box sx={{ minHeight: '100vh', height: { md: '100dvh' }, display: 'flex', flexDirection: 'column' }}>
         <AppHeader
+          region={region}
           earned={badges}
           isRunning={isRunning}
           onOpen={openDialog}
@@ -396,11 +434,13 @@ function App() {
             isMusicOn,
             isMuted,
             speed,
+            isTextLarge,
             isDebugMode,
             isRunning,
             onToggleMusic: () => setIsMusicOn(v => !v),
             onToggleSound: () => setIsMuted(v => !v),
             onChangeSpeed: setSpeed,
+            onToggleText: () => setIsTextLarge(v => !v),
             onToggleDebug: () => { setDebugCode(null); clearMistake(); setIsDebugMode(v => !v); },
           }}
         />
@@ -409,17 +449,18 @@ function App() {
           {routeIndex !== undefined ? (
             <RouteScreen
               key={routeIndex}
+              regionIndex={regionIndex}
               index={routeIndex}
               code={code}
               onChange={editCode}
-              wonWith={travelled[ROUTES[routeIndex].name]}
-              onWon={program => { if (!isDebugMode) setTravelled(prev => ({ ...prev, [ROUTES[routeIndex].name]: program })); }}
+              wonWith={travelled[routes[routeIndex].name]}
+              onWon={program => { if (!isDebugMode) setTravelled(prev => ({ ...prev, [routes[routeIndex].name]: program })); }}
               typed={typed}
               onType={(box, text) => setTyped(prev => ({ ...prev, [box]: text }))}
               onSwapSolution={isDebugMode ? undefined : swapSolution}
               isSolutionShown={ownName in programs}
               speed={speed}
-              onLeave={routeIndex < PLACES.length - 1 ? () => enterLevel(routeIndex + 1) : undefined}
+              onLeave={routeIndex < places.length - 1 ? () => enterLevel(routeIndex + 1) : undefined}
             >
               {resetButton}
             </RouteScreen>
@@ -428,18 +469,22 @@ function App() {
               <Box ref={stageRef} sx={{ flex: { md: '1 1 0' }, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: { xs: 1, md: 1.5 } }}>
                 <Box sx={{ flex: { md: '1 1 0' }, minHeight: 0, containerType: { md: 'size' }, display: 'grid' }}>
                   <GameGrid
+                    key={region.name}
+                    places={places}
                     level={level}
-                    player={hero}
+                    hero={hero}
                     state={state}
                     stepMs={stepMs}
                     isGridShown={isGridShown || isDebugMode}
                     mark={mark}
                     turned={turned}
+                    bubbles={bubbles}
+                    isCalling={!hasWonBefore}
                     onTalk={isRunning ? undefined : talker => talk(talker, state.position)}
                   />
                 </Box>
                 <DialogBox
-                  text={message || baseLevel.intro}
+                  text={message || greeter?.calls || baseLevel.intro}
                   image={state.won && !isPractice && (
                     <Box component="img" src={spriteUrl(`badges/${level.badge.sprite}`)} alt="" sx={{ width: { xs: 56, md: 40, lg: 56 }, imageRendering: level.badge.isItem ? 'pixelated' : 'auto' }} />
                   )}
@@ -449,15 +494,15 @@ function App() {
                     <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, flexDirection: { sm: 'column' }, gap: 1, width: { md: 116 }, '& button': { lineHeight: 1.4 } }}>
                       {state.won && !level.isHome && <Button size="small" variant="outlined" sx={{ color: '#2868a0' }} onClick={() => openDialog('codedex')}>Read page {levelIndex}</Button>}
                       {canPractise && <Button size="small" variant="outlined" sx={{ color: '#2868a0' }} onClick={() => enterLevel(levelIndex, true)}>Practice</Button>}
-                      {!travelled[ROUTES[levelIndex].name]
-                        ? <Button size="small" {...onward} onClick={() => takeRoute(levelIndex)}>To {ROUTES[levelIndex].name}</Button>
-                        : levelIndex < PLACES.length - 1 && <Button size="small" {...onward} onClick={() => enterLevel(levelIndex + 1)}>To {PLACES[levelIndex + 1].name}</Button>}
+                      {!travelled[routes[levelIndex].name]
+                        ? <Button size="small" {...onward} onClick={() => takeRoute(levelIndex)}>To {routes[levelIndex].name}</Button>
+                        : levelIndex < places.length - 1 && <Button size="small" {...onward} onClick={() => enterLevel(levelIndex + 1)}>To {places[levelIndex + 1].name}</Button>}
                     </Box>
                   )}
                 </DialogBox>
               </Box>
 
-              <Paper sx={{ p: { xs: 1, md: 1.5 }, borderRadius: 2, width: { md: 'clamp(350px, 34vw, 560px)' }, minHeight: 0, display: 'flex', flexDirection: 'column', gap: { xs: 1, md: 1.25 } }}>
+              <Paper sx={{ p: { xs: 1, md: 1.5 }, borderRadius: 2, width: { md: 'clamp(350px, 34vw, 560px)' }, minHeight: 0, overflowY: { md: 'auto' }, display: 'flex', flexDirection: 'column', gap: { xs: 1, md: 1.25 } }}>
                 <div>
                   <Typography component="h2" ref={headingRef} tabIndex={-1} sx={{ outline: 0, fontFamily: PIXEL_FONT, fontSize: '0.8rem', lineHeight: 1.8, color: '#f8d030' }}>
                     {isPractice ? 'Practice: ' : level.isHome ? '' : `${levelIndex}. `}{level.concept}
@@ -491,16 +536,7 @@ function App() {
                   <Button size="small" variant="contained" color="secondary" onClick={showHint} disabled={isRunning}>Hint</Button>
                   {resetButton}
                 </CommandInput>
-                <details open={log.some(entry => entry.isPrint) || undefined}>
-                  <Box component="summary" sx={{ cursor: 'pointer', color: 'text.secondary', fontSize: '0.875rem' }}>What happened, step by step ({log.length})</Box>
-                  <Box component="ol" sx={{ maxHeight: { xs: 200, md: 120 }, overflowY: 'auto', m: 0, mt: 1, pl: 5, fontFamily: 'monospace', fontSize: '0.8rem' }}>
-                    {log.map((entry, i) => (
-                      <Box component="li" key={i} sx={{ color: entry.isPrint ? '#f8d030' : 'inherit' }}>
-                        {entry.isPrint && entry.line ? `line ${entry.line} says: ` : ''}{entry.log}
-                      </Box>
-                    ))}
-                  </Box>
-                </details>
+                <StepList log={log} />
               </Paper>
             </>
           )}

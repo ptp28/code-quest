@@ -37,6 +37,8 @@ export const TypedText: React.FC<{ text: string }> = ({ text }) => (
 const DialogBox: React.FC<{ text: string; image?: React.ReactNode; children?: React.ReactNode }> = ({ text, image, children }) => (
   <Box
     sx={{
+      // Keeps the text for screen readers inside, or the page would grow with it
+      position: 'relative',
       // The same height for every message, so the map above never changes size
       minHeight: { xs: 84, sm: 104 },
       height: { md: 152 },
@@ -46,7 +48,8 @@ const DialogBox: React.FC<{ text: string; image?: React.ReactNode; children?: Re
       py: 0.5,
       display: 'flex',
       flexWrap: { xs: 'wrap', md: 'nowrap' },
-      alignItems: 'center',
+      // Centred, but a message that is too long begins at the top, where one can scroll to it
+      alignItems: 'safe center',
       justifyContent: 'space-between',
       gap: { xs: 1, md: 1.5, lg: 2 },
       bgcolor: '#f8f8f8',
@@ -55,7 +58,7 @@ const DialogBox: React.FC<{ text: string; image?: React.ReactNode; children?: Re
       borderRadius: '10px',
       boxShadow: 'inset 0 0 0 3px #a0d0e0',
       fontFamily: PIXEL_FONT,
-      fontSize: { xs: '0.66rem', sm: '0.85rem', md: 'clamp(0.62rem, 0.95vw, 0.85rem)' },
+      fontSize: { xs: 'max(0.66rem, var(--message-min))', sm: '0.85rem', md: 'var(--message-size)' },
       lineHeight: 1.5,
       textShadow: '1px 1px 0 #d0d0c8',
     }}

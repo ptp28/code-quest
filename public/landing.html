@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- The site's front page. The build makes this its index.html, and moves the game to play/ -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poké Code: walk Kanto and Hoenn by writing JavaScript</title>
+<meta name="description" content="A free fan game that teaches programming from the very first line. Your code moves your feet.">
+<meta name="theme-color" content="#c83028">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Poké Code: walk Kanto and Hoenn by writing JavaScript">
+<meta property="og:description" content="A free fan game that teaches programming from the very first line. Your code moves your feet.">
+<meta property="og:image" content="https://ptp28.github.io/poke-code/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<script>
+// The game used to be at this address. A game installed then, or an old bookmark with #debug, still comes here.
+// Whoever comes from another page of this site, or from the game itself, wants this page
+if (!document.referrer.startsWith(new URL('.', location).href) && (matchMedia('(display-mode: standalone)').matches || navigator.standalone || location.hash === '#debug')) location.replace('play/' + location.hash);
+// Whoever has played before continues where they were
+addEventListener('DOMContentLoaded', () => {
+  try {
+    if (JSON.parse(localStorage.getItem('code-quest-player'))) document.getElementById('play').textContent = 'CONTINUE';
+  } catch { /* storage is blocked: it just says PLAY */ }
+});
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="bar"><nav aria-label="Pages"><a class="home" href="./">Poké Code</a><a href="manual.html">Manual</a><a href="towns.html">Towns</a><a href="about.html">About</a><a class="play" href="play/">Play</a><span class="break"></span></nav></header>
+<main id="main">
+<section class="title" aria-label="Title screen">
+<div class="land">
+<button type="button" class="spot on" style="--x:11;--y:7;--w:5;--h:3.8" aria-label="The Pokémon Center" data-says="Welcome to the Pokémon Center! Your code looks tired. Shall we restore it to full health?|...Done! It was a missing bracket. It is always a missing bracket."></button>
+<button type="button" class="spot on secret" style="--x:8.5;--y:9.9;--w:2;--h:1" aria-label="The vegetable boxes" data-says="Between the leaves lies a lost semicolon. Somebody has been looking for it since line 12."></button>
+<button type="button" class="spot on" style="--x:18;--y:2;--w:7;--h:4.6" aria-label="The gym" data-says="VERMILION CITY GYM. The door says PUSH. A list would do the same."></button>
+<button type="button" class="spot on" style="--x:9;--y:13;--w:8;--h:3" aria-label="The S.S. Anne" data-says="The S.S. ANNE! You look for a truck on the quay. There is no truck. There is nothing under it, either."></button>
+<img class="badge" src="sprites/badges/3.png" alt="">
+<button type="button" class="spot on" style="--x:21;--y:7;--w:1;--h:1" aria-label="The Thunder Badge" data-says="You reach for the THUNDER BADGE. LT. SURGE coughs. You will have to write a loop for it."></button>
+<button type="button" class="who on" style="--i:2;--way:1;--x:22;--y:7" aria-label="Lt. Surge" data-says="LT. SURGE: Hands off the badge, kid! That is for people who press PLAY.|LT. SURGE: Twenty push-ups! No, do not count them out loud. Write a loop!"></button>
+<button type="button" class="who on" style="--i:13;--way:3;--x:10;--y:12" aria-label="The sailor" data-says="SAILOR: I am looking at the sea. The sea is looking at me. One of us will have to say something.|SAILOR: I fell in again this morning. I had written moveDown() once too often."></button>
+<button type="button" class="hero red on" style="--x:7;--y:11;--way:2" aria-label="Red" data-says="RED: ......|RED: ......!|(RED does not talk much. He lets his code do that.)"></button>
+<span class="grass on" style="--x:11;--y:5"></span>
+<button type="button" class="hero leaf on" style="--x:22;--y:11;--way:1" aria-label="Leaf" data-says="LEAF: You clicked on me! In the game you will have to walk up to people. With code!|LEAF: RED and I have a bet on who fills the CODEDEX first. He said &quot;......&quot;, so I think he agreed."></button>
+</div>
+<h1 class="name"><span>POKÉ</span> <span>CODE</span></h1>
+<div class="front wide">
+<div class="window"><p class="says">Your code moves your feet. Write JavaScript, and walk through Kanto and Hoenn.</p>
+<small>A free fan game that teaches programming from the very first line. Click on anyone you see. Some things here are secret.</small></div>
+<ul class="choice">
+<li><a id="play" href="play/">PLAY</a></li>
+<li><a href="#try">TRY A LINE</a></li>
+<li><a href="manual.html">MANUAL</a></li>
+</ul>
+</div>
+</section>
+
+<section class="try" id="try"><div class="wide">
+<h2>One line is one step</h2>
+<p class="lead">You write what to do, press Run, and watch it happen line by line. This is Pallet Town, where every journey starts and nothing can go wrong.</p>
+<input class="hidden" type="checkbox" id="run">
+<div class="play-it">
+<div class="screen"><div class="land">
+<button type="button" class="spot on secret" style="--x:7;--y:2;--w:1;--h:1" aria-label="The Poké Ball" data-says="A POKé BALL! It is empty, but there is a note inside: &quot;Back in 5 minutes. Or 0101 minutes, if you are a computer.&quot;"></button>
+<button type="button" class="spot on" style="--x:13;--y:3;--w:1;--h:1" aria-label="The signpost" data-says="North: PEWTER CITY. South: the sea. Up: a menu. Down: more of this page."></button>
+<button type="button" class="spot on" style="--x:6;--y:8;--w:3;--h:4" aria-label="The old tree" data-says="A fine old tree. Programmers draw theirs upside down, with the root at the top. The tree finds that funny."></button>
+<button type="button" class="spot on" style="--x:10;--y:7;--w:1;--h:1" aria-label="The town sign" data-says="PALLET TOWN. All programs start somewhere."></button>
+<button type="button" class="spot on secret" style="--x:21;--y:2;--w:1;--h:1" aria-label="Something in the grass" data-says="Mew! ...It was not under the truck after all."></button>
+<button type="button" class="who on" style="--i:31;--way:0;--x:15;--y:5" aria-label="Blue" data-says="BLUE: Four lines? I could do that in three!|BLUE: ...All right. Four. But I would type them faster."></button>
+<span class="hero red walker"></span></div></div>
+<div class="window"><p class="says before">Go on, press Run program. Where will these four lines take you?</p><p class="says after">PALLET TOWN. All programs start somewhere.</p></div>
+<div class="editor">
+<ol><li style="--n:1"><b>moveRight</b>()</li><li style="--n:2"><b>moveRight</b>()</li><li style="--n:3"><b>moveRight</b>()</li><li style="--n:4"><b>moveDown</b>()</li></ol>
+<label class="run" for="run"><span class="first">Run program</span><span class="again">Back to start</span></label>
+</div>
+</div>
+</div></section>
+
+<div class="boxes">
+<div class="box">
+<div class="art" style="background-image:url(sprites/maps/celadon.png);--w:calc(var(--p) * 448);--at:22%;--middle:14">
+<button type="button" class="portrait" style="background-image:url(sprites/portrait-red.png);left:8%" aria-label="Red" data-says="RED: ......|(He nods at the button that says Play. Slowly. With meaning.)"></button>
+<button type="button" class="portrait" style="background-image:url(sprites/portrait-leaf.png);right:8%" aria-label="Leaf" data-says="LEAF: Ten towns, and you start with one command. By the end you give orders like LANCE does. Without the cape."></button>
+<button type="button" class="spot on secret" style="--x:14;--y:4.4;--w:1;--h:1" aria-label="The door of the mansion" data-says="You knock. &quot;Who is there?&quot; You say nothing. &quot;Ah, undefined. Come back when you have a value.&quot;"></button>
+</div>
+<a class="text" href="towns.html#kanto"><h2>KANTO</h2><p class="about">Tell a computer what to do. Ten towns, from a single command to loops, functions, and if and else. Start here if you are new to code.</p>
+<p class="badges"><img src="sprites/badges/1.png" alt="" width="40" height="40"><img src="sprites/badges/2.png" alt="" width="40" height="40"><img src="sprites/badges/3.png" alt="" width="40" height="40"><img src="sprites/badges/4.png" alt="" width="40" height="40"><img src="sprites/badges/5.png" alt="" width="40" height="40"><img src="sprites/badges/6.png" alt="" width="40" height="40"><img src="sprites/badges/7.png" alt="" width="40" height="40"><img src="sprites/badges/8.png" alt="" width="40" height="40"></p><span class="open">See the ten towns</span></a></div>
+<div class="box green">
+<div class="art" style="background-image:url(sprites/maps/fortree.png);--w:calc(var(--p) * 400);--at:8%;--middle:12.5">
+<button type="button" class="portrait" style="background-image:url(sprites/portrait-brendan.png);left:8%" aria-label="Brendan" data-says="BRENDAN: This is not white hair. It is a hat! Please write that down somewhere. In a string, if you like."></button>
+<button type="button" class="portrait" style="background-image:url(sprites/portrait-may.png);right:8%" aria-label="May" data-says="MAY: Lists start counting at 0. So I was number 0 to arrive here. That is better than first!"></button>
+<button type="button" class="spot on secret" style="--x:13;--y:5.2;--w:1;--h:1" aria-label="The tree" data-says="KECLEON: ... You found it! &quot;Nobody here but us leaves&quot;, says its face."></button>
+</div>
+<a class="text" href="towns.html#hoenn"><h2>HOENN</h2><p class="about">Now teach it to remember. Sixteen towns about lists, records, and finding your way when everything changes. Go here after Kanto.</p>
+<p class="badges"><img src="sprites/badges/17.png" alt="" width="40" height="40"><img src="sprites/badges/18.png" alt="" width="40" height="40"><img src="sprites/badges/19.png" alt="" width="40" height="40"><img src="sprites/badges/20.png" alt="" width="40" height="40"><img src="sprites/badges/21.png" alt="" width="40" height="40"><img src="sprites/badges/22.png" alt="" width="40" height="40"><img src="sprites/badges/23.png" alt="" width="40" height="40"><img src="sprites/badges/24.png" alt="" width="40" height="40"></p><span class="open">See the sixteen towns</span></a></div>
+</div>
+
+<section class="pages"><div class="wide">
+<h2>Every town fills in a page</h2>
+<p class="lead">Professor Oak has made a Codedex: like a Pokédex, but for programming ideas. All of its pages are blank. Win a town, and its teacher writes one for you. Here are three.</p>
+<div class="leaves">
+<article class="leaf-page"><h3>COMMAND</h3><p>One step at a time. A name with brackets means: do it now. Each line waits for the one above it to finish.</p><pre>moveUp()
+moveDown()</pre><div class="sign"><button type="button" class="who" style="--i:0;--way:0" aria-label="Brock" data-says="BROCK: One line, one step. Solid as a rock! I have more jokes about rocks. They are all hard."></button><span>Brock, Pewter City</span></div></article>
+<article class="leaf-page"><h3>FOR LOOP</h3><p>Repeats everything between { and }. The number after &lt; is how many times. The i only keeps count.</p><pre>for (let i = 0; i &lt; 2; i++) {
+  moveUp()
+}</pre><div class="sign"><button type="button" class="who" style="--i:2;--way:0" aria-label="Lt. Surge" data-says="LT. SURGE: Yes, I am on this page twice. That is what a loop does, kid!"></button><span>Lt. Surge, Vermilion Harbor</span></div></article>
+<article class="leaf-page"><h3>GROWING LIST</h3><p>A list can start empty and grow. push() puts one more thing at its end. So you can collect first, and use it all later.</p><pre>const flock = ['TAILLOW', 'SWABLU']
+flock.push('SKARMORY')
+console.log(flock)
+console.log(flock.length)</pre><div class="sign"><button type="button" class="who" style="--i:40;--way:0" aria-label="Winona" data-says="WINONA: I pushed TAILLOW into my list. Do not worry, it is a very gentle push()."></button><span>Winona, Fortree City</span></div></article>
+</div>
+</div></section>
+
+<section class="last">
+<div class="sea">
+<button type="button" class="spot on" style="--x:4;--y:5.6;--w:2;--h:1.9" aria-label="The Wailmer" data-says="WAILMER: Waaail! That means: you have scrolled a long way. Well done.|WAILMER: Waail? That means: have you pressed Play yet?"></button>
+<button type="button" class="spot on" style="--x:14;--y:3.7;--w:1.2;--h:1" aria-label="The Wingull" data-says="WINGULL: Kyuu! It has seen your code. It dropped a semicolon on it.|WINGULL: Kyuu? It would like its semicolon back."></button>
+<button type="button" class="spot on secret" style="--x:8;--y:4.7;--w:1;--h:1" aria-label="The sign" data-says="PACIFIDLOG TOWN. Under it, somebody has scratched the oldest words there are: &quot;Hello, world!&quot;"></button>
+</div>
+<div class="wide"><div><h2>No purchase. No sign-up. Only learning.</h2><a class="go" href="play/">Play Poké Code</a></div>
+<ul><li>Free, and without ads.</li><li>Your progress is saved in your own browser.</li><li>You can install it from your browser, and then play without a connection.</li><li>It works on a phone too, though a real keyboard is nicer for writing code.</li></ul></div>
+</section>
+</main>
+<footer><div class="wide">
+<p>Poké Code is a free fan game, made for fun and for learning. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or Niantic. Pokémon, Pokémon GO, and their characters, art, music and sounds belong to their owners.</p>
+<ul><li><a href="play/">Play</a></li><li><a href="manual.html">Manual</a></li><li><a href="towns.html">Towns</a></li><li><a href="about.html">About and credits</a></li><li><a href="https://github.com/ptp28/poke-code">Source code on GitHub</a></li></ul>
+</div></footer>
+<div class="talk wide" aria-live="polite"><button type="button" class="window" id="talk" hidden><span class="says"></span><small></small></button></div>
+<script>
+// Whoever has data-says talks when clicked, one line at a time, as in the game
+const talk = document.getElementById('talk');
+const everyone = Array.from(document.querySelectorAll('[data-says]'));
+const found = new Set();
+let speaker = null;
+let line = 0;
+
+addEventListener('click', ({ target }) => {
+  const next = target.closest('[data-says]') || (talk.contains(target) ? speaker : null);
+  line = next === speaker ? line + 1 : 0;
+  const lines = next ? next.dataset.says.split('|') : [];
+  if (line >= lines.length) return close();
+  speaker = next;
+  talk.hidden = false;
+  if (line === 0) placeWindow();
+  talk.querySelector('.says').textContent = lines[line];
+  talk.querySelector('small').textContent = speaker.matches('.secret') ? countSecret(speaker) : '';
+  talk.scrollIntoView({ block: 'nearest' });
+});
+addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+
+function close() {
+  // Someone using the keyboard goes on from whoever was talking
+  if (document.activeElement === talk) speaker.focus();
+  speaker = null;
+  talk.hidden = true;
+}
+
+// On the title screen it lies on the window that is there, so the menu stays in sight.
+// Further down it goes where it does not cover whoever is talking
+function placeWindow() {
+  const place = talk.parentElement;
+  const isTitle = Boolean(speaker.closest('.title'));
+  (isTitle ? document.querySelector('.front .window') : document.body).append(place);
+  place.classList.toggle('wide', !isTitle);
+  place.classList.toggle('up', !isTitle && speaker.getBoundingClientRect().bottom > innerHeight - 220);
+}
+
+function countSecret(secret) {
+  found.add(secret);
+  const left = everyone.filter(one => one.matches('.secret:not([hidden])') && !found.has(one)).length;
+  return left ? `You found a secret! ${left} more on this page.` : 'That was the last secret on this page! There are many more in the game.';
+}
+
+// A small screen shows less of each picture. What falls outside it can't be clicked, and doesn't count
+function hideOutside() {
+  everyone.forEach(one => { one.hidden = false; });
+  everyone.filter(one => {
+    const frame = one.closest('.title, .screen, .art, .sea');
+    if (!frame) return false;
+    const { left, right } = one.getBoundingClientRect();
+    const edge = frame.getBoundingClientRect();
+    const middle = (left + right) / 2;
+    return middle < edge.left || middle > edge.right;
+  }).forEach(one => { one.hidden = true; });
+}
+hideOutside();
+addEventListener('resize', hideOutside);
+</script>
+</body>
+</html>

@@ -8,7 +8,7 @@ export function keepOffline(): void {
       const { active } = await navigator.serviceWorker.ready;
       // The build writes this list of all its files; see "postbuild" in package.json
       const list = await (await fetch(`${process.env.PUBLIC_URL}/files.txt`)).text();
-      active?.postMessage(['.', ...list.trim().split('\n')]);
+      active?.postMessage(['.', 'play/', ...list.trim().split('\n')]);
       // The pixel font comes from Google, so it is sent apart: the game must not depend on it
       await document.fonts.ready;
       const loaded = performance.getEntriesByType('resource').map(entry => entry.name);

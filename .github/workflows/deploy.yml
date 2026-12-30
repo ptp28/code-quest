@@ -1,4 +1,4 @@
-# Tests the game, builds it and puts it on GitHub Pages: https://ptp28.github.io/codedex-quest/
+# Tests the game, builds it and puts it on GitHub Pages: https://ptp28.github.io/poke-code/
 name: Deploy to GitHub Pages
 
 on:

@@ -3,6 +3,7 @@ build
 coverage
 __pycache__
 .DS_Store
-.claude/settings.local.json
-# The full pack of sound effects; the ones in use are next to it
-sheets/sounds/*/
+.claude
+# The owner's workshop: the ripped sheets, and the scripts that cut them up. The game runs without them
+/sheets
+/scripts

@@ -1,31 +1,31 @@
 import React, { useState } from 'react';
 import { Box, Button, Dialog } from '@mui/material';
-import { LEVELS } from '../levels';
+import { Hero, Region } from '../regions';
 import { playSound } from '../sounds';
-import { Player } from '../types';
 import { codeBox } from './Example';
 import { highlight } from './highlight';
 
 interface CodedexProps {
+  region: Region;
   /** Names of the badges earned: each one comes with a page. */
   earned: string[];
   /** Whether the road to a town is open, by its level number. Its page is then a draft until the badge is won. */
   isReached: (index: number) => boolean;
   /** The player's own programs from the practice rounds, by level name. */
   practised: Record<string, string>;
-  player: Player;
+  hero: Hero;
   /** The page to open first, counted from 0. */
   first: number;
   onPractise: (index: number) => void;
-  onHearOak: () => void;
+  onHearProfessor: () => void;
   onClose: () => void;
 }
 
-/** Oak's notebook: like a Pokédex, but it collects programming ideas. One page per town. */
-const Codedex: React.FC<CodedexProps> = ({ earned, isReached, practised, player, first, onPractise, onHearOak, onClose }) => {
+/** The professor's notebook: like a Pokédex, but it collects programming ideas. One page per town. */
+const Codedex: React.FC<CodedexProps> = ({ region: { levels, story }, earned, isReached, practised, hero, first, onPractise, onHearProfessor, onClose }) => {
   const [index, setIndex] = useState(first);
-  const isFilled = (i: number) => earned.includes(LEVELS[i].badge.name);
-  const { name, page, practice } = LEVELS[index];
+  const isFilled = (i: number) => earned.includes(levels[i].badge.name);
+  const { name, page, practice } = levels[index];
   const isKnown = (i: number) => isFilled(i) || isReached(i + 1);
   const code = (text: string) => (
     <Box component="pre" sx={{ ...codeBox, p: 1.5, maxHeight: 180, overflowY: 'auto', font: '14px/22px Menlo, Consolas, monospace' }}>{highlight(text)}</Box>
@@ -48,15 +48,16 @@ const Codedex: React.FC<CodedexProps> = ({ earned, isReached, practised, player,
     >
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1, mb: 1.5 }}>
         <Box component="h2" id="codedex-title" sx={{ m: 0, fontSize: '1rem' }}>CODEDEX</Box>
-        <span>Pages {LEVELS.filter((_, i) => isFilled(i)).length}/{LEVELS.length}</span>
+        <span>Pages {levels.filter((_, i) => isFilled(i)).length}/{levels.length}</span>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '250px minmax(0, 1fr)' }, gap: 1.5 }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: '1fr' }, gap: 0.5, alignContent: 'start' }}>
-          {LEVELS.map((level, i) => (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: '1fr' }, gap: 0.5, alignContent: 'start', maxHeight: { sm: 'min(440px, calc(100vh - 230px))' }, overflowY: 'auto' }}>
+          {levels.map((level, i) => (
             <Box
               key={level.name}
               component="button"
               type="button"
+              autoFocus={i === first}
               aria-pressed={i === index}
               aria-label={`${number(i)} ${isFilled(i) ? level.page.idea : isKnown(i) ? `${level.page.idea}, not signed yet` : 'blank'}`}
               onClick={() => { playSound('page'); setIndex(i); }}
@@ -79,13 +80,13 @@ const Codedex: React.FC<CodedexProps> = ({ earned, isReached, practised, player,
               <div>{page.caption}</div>
               {code(page.example)}
               {!isFilled(index) && <Box sx={{ mt: 2 }}>Win this town, and {page.teacher} will write the rest.</Box>}
-              {isFilled(index) && practised[name] && (
+              {isFilled(index) && practice && practised[name] && (
                 <Box sx={{ mt: 2 }}>
-                  <div>{practice.concept}, by {player.toUpperCase()}</div>
+                  <div>{practice.concept}, by {hero.name}</div>
                   {code(practised[name].trim())}
                 </Box>
               )}
-              {isFilled(index) && (
+              {isFilled(index) && practice && (
                 <Button variant="outlined" sx={{ mt: 2, color: '#2868a0', borderColor: '#2868a0' }} onClick={() => onPractise(index + 1)}>
                   Practice: {practice.concept}
                 </Button>
@@ -100,7 +101,7 @@ const Codedex: React.FC<CodedexProps> = ({ earned, isReached, practised, player,
         </Box>
       </Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 1.5 }}>
-        <Button sx={{ color: '#fff' }} onClick={onHearOak}>Hear OAK again</Button>
+        <Button sx={{ color: '#fff' }} onClick={onHearProfessor}>Hear {story.professor.shortName} again</Button>
         <Button variant="contained" onClick={onClose}>Close</Button>
       </Box>
     </Dialog>

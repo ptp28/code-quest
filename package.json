@@ -1,5 +1,5 @@
 {
-  "name": "code-quest",
+  "name": "poke-code",
   "version": "1.0.0",
   "private": true,
   "dependencies": {
@@ -19,7 +19,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "postbuild": "cd build && find . -type f ! -name '.*' ! -name '*.map' ! -name files.txt > files.txt",
+    "postbuild": "cd build && mkdir play && mv index.html play/ && mv landing.html index.html && find . -type f ! -name '.*' ! -name '*.map' ! -name files.txt > files.txt",
     "app": "npm run build && python3 -m http.server 3000 --directory build",
     "test": "react-scripts test --watchAll=false",
     "eject": "react-scripts eject"

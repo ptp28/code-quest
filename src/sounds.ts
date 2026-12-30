@@ -1,4 +1,4 @@
-/** FireRed's own sounds, put in public/sounds by scripts/pick_sounds.py. */
+/** The games' own sounds, put in public/sounds by scripts/pick_sounds.py. */
 export const FILES = {
   step: 'step.wav',
   bump: 'bump.wav',
@@ -9,16 +9,23 @@ export const FILES = {
   right: 'right.wav',
   mistake: 'mistake.wav',
   unlock: 'unlock.wav',
+  boom: 'boom.wav',
+  crack: 'crack.wav',
+  break: 'break.wav',
+  fall: 'fall.wav',
   select: 'select.wav',
   page: 'page.wav',
   item: 'item.mp3',
   gift: 'gift.mp3',
   flute: 'flute.mp3',
   badge: 'badge.mp3',
+  hoennItem: 'hoennItem.mp3',
+  hoennGift: 'hoennGift.mp3',
+  hoennBadge: 'hoennBadge.mp3',
 };
 export type Sound = keyof typeof FILES;
 /** The longer ones. They never play over each other, and the music waits for them. */
-const TUNES: Sound[] = ['item', 'gift', 'flute', 'badge'];
+const TUNES: Sound[] = ['item', 'gift', 'flute', 'badge', 'hoennItem', 'hoennGift', 'hoennBadge'];
 /** The walking theme from Pokémon GO, over and over in the background. */
 export const MUSIC = 'music.mp3';
 /** Sounds that are softer than the rest; 1 is full volume. */
